@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-10-30T22:02:28",
+  "generated_at": "2026-11-12T15:01:05",
   "labels": [
     "NEGATIF",
     "NETRAL",
@@ -60,39 +60,6 @@
         324
       ]
     ]
-  },
-  "classification_report": {
-    "NEGATIF": {
-      "precision": 0.5714285714285714,
-      "recall": 0.6341463414634146,
-      "f1-score": 0.6011560693641619,
-      "support": 82.0
-    },
-    "NETRAL": {
-      "precision": 0.16666666666666666,
-      "recall": 0.1935483870967742,
-      "f1-score": 0.1791044776119403,
-      "support": 62.0
-    },
-    "POSITIF": {
-      "precision": 0.8571428571428571,
-      "recall": 0.8161209068010076,
-      "f1-score": 0.8361290322580646,
-      "support": 397.0
-    },
-    "accuracy": 0.7171903881700554,
-    "macro avg": {
-      "precision": 0.5317460317460317,
-      "recall": 0.5479385451203987,
-      "f1-score": 0.5387965264113889,
-      "support": 541.0
-    },
-    "weighted avg": {
-      "precision": 0.73470645189684,
-      "recall": 0.7171903881700554,
-      "f1-score": 0.7252171924330003,
-      "support": 541.0
-    }
   },
   "n_after_dedup": 2703,
   "data_path": "data\\processed\\review_processed(fix).csv",
