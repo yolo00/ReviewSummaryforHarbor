@@ -25,6 +25,10 @@
     --hover-bg-solid:  #90CAF9;                    /* untuk tombol solid */
     --hover-text:      #0D47A1;                    /* secondary */
 
+    /* State tombol solid: ditekan & loading (teks selalu putih, kontras >= 4.5:1) */
+    --primary-pressed: #08306B;                    /* lebih gelap dari --primary */
+    --primary-loading: #3F6DB5;                    /* dipudarkan tanpa opacity agar teks tetap terbaca */
+
     /* Layout */
     --sidebar-width: 280px;
 
@@ -178,10 +182,52 @@ body.dashboard-page { background-color: var(--bg-page); }
     transform: translateY(-2px);
     box-shadow: 0 8px 22px rgba(33, 150, 243, .30);
 }
+/* Fokus (mis. setelah tombol diklik): teks tetap putih di atas background primary.
+   Sebelumnya teks diganti --hover-text (#0D47A1) yang sama dengan --primary,
+   sehingga teks "hilang" setelah klik atau di layar sentuh. */
 .btn-primary:focus,
-.btn-primary-custom:focus { 
-    box-shadow: 0 0 0 4px rgba(144, 202, 249, .45); 
+.btn-primary-custom:focus {
+    box-shadow: 0 0 0 4px rgba(144, 202, 249, .45);
+    color: #fff !important;
+}
+/* Fokus + kursor di atas tombol: ikuti gaya hover (background terang, teks biru) */
+.btn-primary:focus:hover,
+.btn-primary-custom:focus:hover {
     color: var(--hover-text) !important;
+}
+
+/* Ditekan (:active): background lebih gelap, teks putih */
+.btn-primary:active,
+.btn-primary:hover:active,
+.btn-primary:focus:active,
+.btn-primary:focus:hover:active,
+.btn-primary-custom:active,
+.btn-primary-custom:hover:active,
+.btn-primary-custom:focus:active,
+.btn-primary-custom:focus:hover:active {
+    background: var(--primary-pressed) !important;
+    color: #fff !important;
+    transform: translateY(0);
+    box-shadow: 0 2px 8px rgba(13, 71, 161, .35);
+}
+
+/* Loading / nonaktif: background dipudarkan, teks tetap putih dan terbaca.
+   Berlaku untuk [disabled], .disabled, .is-loading dan [aria-busy="true"]. */
+.btn-primary:disabled,
+.btn-primary.disabled,
+.btn-primary.is-loading,
+.btn-primary[aria-busy="true"],
+.btn-primary-custom:disabled,
+.btn-primary-custom.disabled,
+.btn-primary-custom.is-loading,
+.btn-primary-custom[aria-busy="true"] {
+    background: var(--primary-loading) !important;
+    color: #fff !important;
+    opacity: 1 !important;
+    transform: none;
+    box-shadow: none;
+    cursor: progress;
+    pointer-events: none;
 }
 
 /* Fitur */
