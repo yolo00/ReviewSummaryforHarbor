@@ -20,10 +20,9 @@
 </head>
 <body class="landing-page">
 
-<!-- Navbar -->
+<!-- Navbar — brand akan otomatis jadi #0D47A1 dari CSS -->
 <nav class="navbar navbar-expand-lg navbar-light fixed-top">
     <div class="container">
-        <!-- Logo Image Implementation -->
         <a class="navbar-brand fw-800" href="#">
             <img src="{{ url_for('static', filename='Logo.png') }}" alt="Ferry Pulse Logo" class="brand-logo">
         </a>
@@ -52,9 +51,13 @@
 <!-- Filter Box (Floating) -->
     <div class="container">
         <div class="filter-card">
+<<<<<<< HEAD
+=======
+
+>>>>>>> dc7d06d6dac43d35a6cd56047b73f3cd691bc53c
             <div class="row g-4 align-items-start">
 
-                <!-- Pilih Pelabuhan (multi-select) -->
+                <!-- Pilih Pelabuhan (multi-select, sama seperti filter di dashboard) -->
                 <div class="col-lg-5 col-md-12">
                     <label class="filter-label" for="filterPelabuhanSelect">Pilih Pelabuhan</label>
                     <div class="multi-select-container">
@@ -72,6 +75,7 @@
                                 <option value="Sekupang">Sekupang</option>
                             </select>
                         </div>
+                        <!-- Chip pelabuhan terpilih dirender oleh renderPortChips() di script.js -->
                         <div id="selectedPortsContainer" class="d-flex flex-wrap gap-2 mt-2"></div>
                         <div class="mt-1">
                             <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none clear-ports-btn"
@@ -104,8 +108,13 @@
                                        style="font-size: 13px;" aria-label="Tanggal akhir">
                             </div>
                         </div>
+<<<<<<< HEAD
                         <!-- Tombol Mulai Analisis -->
                         <div class="col-12 mt-3">
+=======
+                        <!-- Tombol: tepat di bawah tanggal mulai -->
+                        <div class="col-12 col-sm-6 mt-3">
+>>>>>>> dc7d06d6dac43d35a6cd56047b73f3cd691bc53c
                             <a href="/dashboard" id="btnMulai"
                                class="btn btn-primary-custom text-white w-100 d-flex justify-content-center align-items-center gap-2 text-nowrap">
                                 <i class="fa-solid fa-magnifying-glass"></i> Mulai Analisis <i class="fa-solid fa-arrow-right"></i>
