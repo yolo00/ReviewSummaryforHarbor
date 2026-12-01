@@ -20,14 +20,14 @@
 </head>
 <body class="landing-page">
 
-<!-- Navbar — brand akan otomatis jadi #0D47A1 dari CSS -->
-<nav class="navbar navbar-expand-lg navbar-light fixed-top">
-    <div class="container">
-        <a class="navbar-brand fw-800" href="#">
-            <img src="{{ url_for('static', filename='Logo.png') }}" alt="Ferry Pulse Logo" class="brand-logo">
-        </a>
-    </div>
-</nav>
+    <!-- Navbar — brand akan otomatis jadi #0D47A1 dari CSS -->
+    <nav class="navbar navbar-expand-lg navbar-light fixed-top">
+        <div class="container">
+            <a class="navbar-brand fw-800" href="#">
+                <img src="{{ url_for('static', filename='Logo.png') }}" alt="Ferry Pulse Logo" class="brand-logo">
+            </a>
+        </div>
+    </nav>
 
     <!-- Hero Section -->
     <div class="hero-section mt-5 pt-4">
@@ -35,7 +35,7 @@
         <div class="container hero-content pt-5">
             <div class="row">
                 <div class="col-lg-8">
-                    <h1 class="hero-title fw-700 mb-2">SELAMAT DATANG DI WEBSITE</h1>
+                    <p class="hero-title fw-700 mb-2">SELAMAT DATANG DI WEBSITE</p>
                     <h1 class="hero-headline text-white fw-800">ANALISIS SENTIMEN PELABUHAN FERRY BATAM</h1>
                     <p class="hero-text mb-0">
                         FerryPulse menganalisis ulasan penumpang pada lima pelabuhan ferry di Batam
@@ -48,13 +48,9 @@
         </div>
     </div>
 
-<!-- Filter Box (Floating) -->
+    <!-- Filter Box (Floating) -->
     <div class="container">
         <div class="filter-card">
-<<<<<<< HEAD
-=======
-
->>>>>>> dc7d06d6dac43d35a6cd56047b73f3cd691bc53c
             <div class="row g-4 align-items-start">
 
                 <!-- Pilih Pelabuhan (multi-select, sama seperti filter di dashboard) -->
@@ -98,6 +94,7 @@
                                        style="font-size: 13px;" aria-label="Tanggal mulai">
                             </div>
                         </div>
+
                         <!-- Tanggal akhir -->
                         <div class="col-12 col-sm-6">
                             <div class="input-group">
@@ -108,13 +105,9 @@
                                        style="font-size: 13px;" aria-label="Tanggal akhir">
                             </div>
                         </div>
-<<<<<<< HEAD
-                        <!-- Tombol Mulai Analisis -->
-                        <div class="col-12 mt-3">
-=======
-                        <!-- Tombol: tepat di bawah tanggal mulai -->
+
+                        <!-- Tombol Mulai Analisis: tepat di bawah tanggal mulai -->
                         <div class="col-12 col-sm-6 mt-3">
->>>>>>> dc7d06d6dac43d35a6cd56047b73f3cd691bc53c
                             <a href="/dashboard" id="btnMulai"
                                class="btn btn-primary-custom text-white w-100 d-flex justify-content-center align-items-center gap-2 text-nowrap">
                                 <i class="fa-solid fa-magnifying-glass"></i> Mulai Analisis <i class="fa-solid fa-arrow-right"></i>
