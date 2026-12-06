@@ -20,16 +20,14 @@ DetectorFactory.seed = 0
 # =============================================================================
 NEGATION_WORDS = {'tidak', 'tak', 'bukan', 'belum', 'jangan', 'kurang', 'tanpa'}
 
-# Kata generik — dihapus baik dari semi_clean_text maupun final_text.
+# Kata generik & nama pelabuhan (Entity Masking untuk mencegah bias lokasi)
 DOMAIN_STOPWORDS = {
     'pelabuhan', 'ferry', 'terminal', 'batam', 'centre', 'center',
     'sekupang', 'punggur', 'telaga', 'nongsapura',
     'harbour', 'bay',
 }
 
-# [FIX B] Nama lokasi tujuan TIDAK dihapus dari semi_clean_text (untuk relevance
-# filter & audit). Hanya dihapus setelah stemming untuk final_text.
-# Kalau penelitian tidak butuh info rute, boleh dibiarkan aktif.
+# Nama lokasi tujuan hanya dihapus setelah stemming untuk final_text
 LOCATION_STOPWORDS_FOR_FINAL = {
     'singapore', 'singapura', 'bintan', 'tanjung', 'pinang',
 }
@@ -50,9 +48,7 @@ SLANG_DICT = {
     'mantab': 'mantap', 'oke': 'ok',
 }
 
-# Kata kunci ID: prioritaskan kata bermakna, bukan penghubung.
 ID_KEYWORDS = {
-    # eksisting — kata bermakna
     'bagus', 'baik', 'buruk', 'jelek', 'sangat', 'nyaman',
     'pelayanan', 'pelayanannya', 'fasilitas', 'fasilitasnya',
     'bersih', 'kotor', 'ramai', 'sepi', 'parkir', 'parkirnya',
@@ -67,31 +63,17 @@ ID_KEYWORDS = {
     'banyak', 'sedikit', 'juga', 'atau', 'saja',
     'selalu', 'sering', 'jarang',
     'banget', 'bgt', 'sekali',
-
-    # [TAMBAHAN] kata kerja & kata benda umum
     'bayar', 'beli', 'pesan', 'pergi', 'datang', 'masuk', 'keluar',
     'tunggu', 'antri', 'antre', 'jalan', 'bawa', 'beri',
     'uang', 'harga', 'biaya', 'ongkos', 'tiket',
     'makanan', 'minuman', 'toilet', 'kamar',
-
-    # [TAMBAHAN] kata sifat
     'panas', 'dingin', 'bau', 'lama', 'baru', 'besar', 'kecil',
-
-    # [TAMBAHAN] kata hubung khas ID — 'dan', 'di', 'ke', 'dari' dst.
     'dan', 'di', 'ke', 'dari', 'pada', 'dalam', 'ini', 'itu',
     'masih', 'hanya', 'telah', 'pernah', 'lagi', 'harus', 'mau', 'ada',
-
-    # [TAMBAHAN] loanword umum di review ID
     'checkin', 'online', 'taxi', 'order',
 }
 
-# Kata kunci EN: prioritaskan kata bermakna. Kata hubung umum
-# ('and', 'or', 'if', 'to', 'of', 'in', 'out', 'get', 'got',
-#  'do', 'does', 'did', 'can', 'will', 'for', 'on', 'at', 'by',
-#  'just', 'only', 'also', 'still', 'even') SENGAJA DIHAPUS agar
-# teks campur ID-EN tidak keliru dianggap Inggris.
 EN_KEYWORDS = {
-    # eksisting — kata bermakna
     'good', 'bad', 'great', 'poor', 'nice', 'terrible', 'worst', 'best',
     'awful', 'excellent', 'amazing', 'wonderful', 'horrible', 'fantastic',
     'perfect', 'disgusting', 'disappointing', 'disappointed',
@@ -116,8 +98,6 @@ EN_KEYWORDS = {
     'ever', 'never', 'always',
 }
 
-# Kata khas Melayu — 'lah', 'tandas', 'dah', 'nak', 'je', 'jer', 'kot'
-# dibuang karena juga umum di bahasa Indonesia.
 MS_KEYWORDS = {
     'teruk', 'mesra', 'selesa', 'kualiti', 'berbaloi', 'syor',
     'korang', 'sahaja', 'lori',
@@ -151,8 +131,12 @@ DROP_REASON_LABELS = {
 TEXT_COL = 'review'
 SENTIMENT_COL = 'sentimen'
 
+# [PRIVACY BY DESIGN / DATA MINIMIZATION]
+# Kolom identitas pengguna ('nama_reviewer') tidak disertakan pada output
+IDENTITY_COLUMNS = {'nama_reviewer', 'reviewer_name', 'author', 'username', 'user_id'}
+
 OUTPUT_COLUMNS = [
-    'lokasi', 'pelabuhan', 'nama_reviewer', 'rating',
+    'lokasi', 'pelabuhan', 'rating',
     'tanggal', 'tanggal_estimasi',
     'review',
     'memiliki_foto', 'scraped_at',
@@ -160,8 +144,6 @@ OUTPUT_COLUMNS = [
     'semi_clean_text', 'final_text',
 ]
 
-# Bahasa yang dianggap valid untuk keluaran deteksi (termasuk 'und'
-# yang menandakan bahasa ambigu namun ulasan TETAP DIPERTAHANKAN).
 ALLOWED_LANGS = {'id', 'en', 'ms'}
 LANG_UND = 'und'
 TRANSLATE_LANGS = {'en', 'ms'}
@@ -188,16 +170,34 @@ TRANSLATION_STATUSES = {
     "skipped_circuit_open": "⏸  Skip: circuit breaker",
 }
 
+# Regex PII (Nomor Telepon Indonesia & Alamat Email)
+PHONE_REGEX = re.compile(r'(?<!\d)(\+62|62|0)8[1-9][0-9]{6,10}(?!\d)')
+EMAIL_REGEX = re.compile(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b')
+
+
+def _redact_pii(text):
+    """Sensor nomor HP dan alamat email pada kolom teks sebelum disimpan ke CSV."""
+    if text is None or (isinstance(text, float) and pd.isna(text)):
+        return text
+    s = str(text)
+    s = PHONE_REGEX.sub('[PHONE_REDACTED]', s)
+    s = EMAIL_REGEX.sub('[EMAIL_REDACTED]', s)
+    return s
+
+
+def _strip_pii_for_nlp(text):
+    """Hapus nomor HP dan alamat email utuh sebelum tokenization/cleaning NLP."""
+    s = str(text)
+    s = PHONE_REGEX.sub(' ', s)
+    s = EMAIL_REGEX.sub(' ', s)
+    return s
+
 
 def _norm_set(words):
     return {str(w).strip().lower() for w in words if str(w).strip()}
 
 
 def _resolve_input_path(path=None):
-    """
-    Jika path eksplisit diberikan: strict (tidak fallback).
-    Jika None: coba INPUT_FALLBACK_PATHS berurutan.
-    """
     if path:
         return path if os.path.isfile(path) else None
     for p in INPUT_FALLBACK_PATHS:
@@ -250,7 +250,6 @@ class TextPreprocessor:
         self.custom_stopwords = _norm_set(
             CUSTOM_STOPWORDS if custom_stopwords is None else custom_stopwords
         )
-        # [FIX B] Nama lokasi hanya dihapus dari final_text (opsional, lewat flag).
         self.drop_location_from_final = bool(drop_location_from_final)
         self.location_stopwords_for_final = (
             _norm_set(LOCATION_STOPWORDS_FOR_FINAL)
@@ -311,7 +310,6 @@ class TextPreprocessor:
         return {}
 
     def save_translate_cache(self, force=False):
-        # [FIX F] Jangan tulis cache kosong (log "Cache saved (0 entri)").
         if not self._translate_cache:
             return
         if not self._dirty_cache and not force:
@@ -342,14 +340,14 @@ class TextPreprocessor:
         return self._stem_cache[word]
 
     # ------------------------------------------------------------------
-    # Dedup
+    # Dedup (Anti-Data Poisoning / Spam Flooding)
     # ------------------------------------------------------------------
     def deduplicate_reviews(self, df, text_col=TEXT_COL):
         if df.empty or text_col not in df.columns:
             stats = {"before": len(df), "after": len(df), "removed": 0, "subset": []}
             df.attrs["dedup_stats"] = stats
             return df, stats
-        subset = [c for c in ("pelabuhan", "nama_reviewer", "rating", "tanggal", text_col)
+        subset = [c for c in ("pelabuhan", "rating", "tanggal", text_col)
                   if c in df.columns]
         if text_col not in subset:
             subset = [text_col]
@@ -361,10 +359,7 @@ class TextPreprocessor:
         return df, stats
 
     # ------------------------------------------------------------------
-    # [FIX A, D, E] Deteksi bahasa:
-    #   - keyword dihitung berdasarkan FREKUENSI (bukan set unik)
-    #   - teks pendek seri → 'und' (bukan default 'id')
-    #   - fallback akhir → 'und' (bukan 'id') agar tidak salah klaim
+    # Deteksi Bahasa
     # ------------------------------------------------------------------
     def detect_and_filter_language(self, text):
         if text is None:
@@ -380,7 +375,6 @@ class TextPreprocessor:
         if not words:
             return None, None, None, 'no_words'
 
-        # [FIX A] Hitung berdasarkan frekuensi, bukan himpunan unik.
         lower_words = [w.lower() for w in words]
         n_words = len(lower_words)
         n_unique = len(set(lower_words))
@@ -398,11 +392,9 @@ class TextPreprocessor:
         top_lang, top_hits = ranked[0]
         second_hits = ranked[1][1]
 
-        # (1) Pemenang jelas: >= 2 hit dan >= 2x runner-up
         if top_hits >= 2 and top_hits >= 2 * max(second_hits, 1):
             return text, top_lang, top_lang, f"{prefix} decision={top_lang}(clear)"
 
-        # (2) [FIX D] Teks pendek — tangani skor seri
         if n_words < MIN_WORDS_FOR_DETECTION:
             if top_hits > 0 and top_hits == second_hits:
                 return text, LANG_UND, None, (
@@ -416,7 +408,6 @@ class TextPreprocessor:
                 f"{prefix} decision=id(short_default)"
             )
 
-        # (3) Teks panjang → langdetect sebagai tiebreak
         try:
             ld_result = detect(probe)
             ld_note = f"langdetect={ld_result}"
@@ -427,7 +418,6 @@ class TextPreprocessor:
         if ld_result in ALLOWED_LANGS:
             return text, ld_result, ld_result, f"{prefix} {ld_note}"
 
-        # (4) langdetect unsupported → keyword_override, tapi TIDAK fallback ke id
         if id_hits >= 1 and id_hits > max(en_hits, ms_hits):
             return text, 'id', ld_result, (
                 f"{prefix} {ld_note} decision=id(keyword_override)"
@@ -441,13 +431,12 @@ class TextPreprocessor:
                 f"{prefix} {ld_note} decision=ms(keyword_override)"
             )
 
-        # [FIX E] Tidak ada pemenang jelas → 'und' (tetap dipertahankan).
         return text, LANG_UND, ld_result, (
             f"{prefix} {ld_note} decision=und(fallback)"
         )
 
     # ------------------------------------------------------------------
-    # Translasi + circuit breaker
+    # Translasi + Circuit Breaker
     # ------------------------------------------------------------------
     def _throttle(self):
         elapsed = time.time() - self._last_translate_ts
@@ -457,7 +446,6 @@ class TextPreprocessor:
     def translate_if_needed(self, text, lang):
         if self.skip_translate:
             return text, "not_needed"
-        # 'und' sengaja masuk sini — teks ambigu dibiarkan apa adanya.
         if lang not in TRANSLATE_LANGS:
             self.stats["not_needed"] += 1
             return text, "not_needed"
@@ -536,10 +524,13 @@ class TextPreprocessor:
         return text, "failed_other"
 
     # ------------------------------------------------------------------
-    # Cleaning
+    # Cleaning + PII Scrubbing
     # ------------------------------------------------------------------
     def clean_text(self, text):
         text = str(text).lower()
+        # [PRIVACY] Hapus nomor HP & email utuh sebelum pembersihan simbol
+        text = _strip_pii_for_nlp(text)
+
         for pat in [
             r"lihat terjemahan\s*\([^)]*\)", r"lihat terjemahan\b",
             r"lihat terjemahan lainnya\b", r"terjemahkan ulasan ini\b",
@@ -614,6 +605,14 @@ class TextPreprocessor:
         self.no_text_stats["total_awal"] = len(df)
 
         df = df.copy()
+
+        # [DATA MINIMIZATION] Hapus kolom identitas pengguna jika masih ada pada CSV lama
+        cols_to_drop = [c for c in df.columns if c.strip().lower() in IDENTITY_COLUMNS]
+        if cols_to_drop:
+            df = df.drop(columns=cols_to_drop)
+            print(f"🔒 Data Minimization: kolom identitas dihapus {cols_to_drop}",
+                  file=sys.stderr, flush=True)
+
         df[text_col] = df[text_col].fillna('').astype(str).str.strip()
 
         # ============================================================
@@ -702,7 +701,6 @@ class TextPreprocessor:
         df['_detected_lang'] = [r[2] for r in results]
         df['_detail_deteksi'] = [r[3] for r in results]
 
-        # Ringkasan untuk audit
         n_short = int(df['_detail_deteksi'].str.contains(
             'short_default|short_keyword_only', na=False).sum())
         if n_short:
@@ -792,9 +790,9 @@ class TextPreprocessor:
         df['translation_status'] = statuses
 
         # ============================================================
-        # 5. CLEANING
+        # 5. CLEANING (TERMASUK PII SCRUBBING UNTUK NLP)
         # ============================================================
-        print(f"\n🧹 Cleaning teks ({total} baris)...", file=sys.stderr, flush=True)
+        print(f"\n🧹 Cleaning teks & PII scrubbing ({total} baris)...", file=sys.stderr, flush=True)
         df['semi_clean_text'] = df['translated_text'].apply(self.clean_text)
         print("✅ Cleaning selesai.", file=sys.stderr, flush=True)
 
@@ -806,7 +804,7 @@ class TextPreprocessor:
         print("✅ Normalisasi slang selesai.", file=sys.stderr, flush=True)
 
         # ============================================================
-        # 7. [FIX G] STEMMING dengan progres
+        # 7. STEMMING
         # ============================================================
         print(f"🌱 Stemming & stopword removal ({total} baris)...",
               file=sys.stderr, flush=True)
@@ -842,8 +840,12 @@ class TextPreprocessor:
             return self._finalize(df, sentiment_col, dedup_stats, dropped_frames)
 
         # ============================================================
-        # 9. REORDER KOLOM
+        # 9. SENSOR PII PADA KOLOM TEKS MENTAH & REORDER KOLOM
         # ============================================================
+        for col in (text_col, "valid_text", "translated_text"):
+            if col in df.columns:
+                df[col] = df[col].apply(_redact_pii)
+
         ordered = [c for c in OUTPUT_COLUMNS if c in df.columns]
         if text_col not in ordered:
             ordered.append(text_col)
@@ -859,13 +861,21 @@ class TextPreprocessor:
 # =============================================================================
 # Entry point
 # =============================================================================
-def _save_dropped_audit(df_processed, out_dir):
+def _save_dropped_audit(df_processed, out_dir, text_col=TEXT_COL):
     if not SAVE_DROPPED_AUDIT:
         return
     dropped_audit = df_processed.attrs.get('dropped_audit')
     if dropped_audit is None or dropped_audit.empty:
         return
     audit_export = dropped_audit.copy()
+
+    # [PRIVACY] Pastikan file audit baris terbuang juga bebas dari identitas & PII
+    id_cols = [c for c in audit_export.columns if c.strip().lower() in IDENTITY_COLUMNS]
+    if id_cols:
+        audit_export = audit_export.drop(columns=id_cols, errors='ignore')
+    for col in (text_col, "valid_text", "translated_text"):
+        if col in audit_export.columns:
+            audit_export[col] = audit_export[col].apply(_redact_pii)
 
     if '_drop_reason' in audit_export.columns:
         audit_export['alasan_dibuang'] = audit_export['_drop_reason'].map(
@@ -900,10 +910,6 @@ def run_preprocessing_job(raw_path=None, out_dir=OUTPUT_DIR,
                           text_col=TEXT_COL, sentiment_col=SENTIMENT_COL,
                           skip_translate=None,
                           drop_location_from_final=True):
-    """
-    raw_path=None → pakai INPUT_FALLBACK_PATHS.
-    raw_path eksplisit → strict (gagal keras jika file tidak ada).
-    """
     out_path = os.path.join(out_dir, OUTPUT_FILENAME)
 
     resolved = _resolve_input_path(raw_path)
@@ -944,7 +950,7 @@ def run_preprocessing_job(raw_path=None, out_dir=OUTPUT_DIR,
 
     _print_audit_trail(df_processed.attrs.get("no_text_stats", {}))
     os.makedirs(out_dir, exist_ok=True)
-    _save_dropped_audit(df_processed, out_dir)
+    _save_dropped_audit(df_processed, out_dir, text_col=text_col)
 
     if df_processed.empty:
         return False, ("Tidak ada ulasan tersisa. Audit baris dibuang tetap "
@@ -979,13 +985,7 @@ def run_preprocessing_job(raw_path=None, out_dir=OUTPUT_DIR,
 
 
 def _run_detection_tests():
-    """
-    Uji regresi deteksi bahasa.
-    expected dapat berupa string atau list (untuk kasus ambigu).
-    """
     samples = [
-        # (review, expected_lang, catatan)
-        # --- sanity ---
         ("Bagus saya senang", "id", "sanity"),
         ("Pelayanannya sangat bagus", "id", "sanity"),
         ("Musholla yg nyaman", "id", "short_default"),
@@ -1006,8 +1006,6 @@ def _run_detection_tests():
         ("Bad.", "en", "short_keyword_only"),
         ("Teruk.", "ms", "short_keyword_only"),
         ("Bagus.", "id", "short_default"),
-
-        # --- [BARU] regresi dari audit_dropped_rows.csv ---
         ("Check in online bikin susah", "id",
          "was: rejected (tr); now: keyword_override"),
         ("HELM KU HILANG BEJIRRRRR PADAHAL PARKIR DI DALAM", "id",
@@ -1022,8 +1020,6 @@ def _run_detection_tests():
          "was: rejected (nl); now: clear EN (langdetect)"),
         ("ferry terminal domestik dan internasional", "id",
          "was: rejected (it); now: keyword_override"),
-
-        # --- [BARU] kasus ambigu & frekuensi keyword ---
         ("Good pelayanan", "und", "tie: en=1 id=1 → und(ambiguous_short)"),
         ("Good good good good pelayanan bagus", "en",
          "frekuensi: en=4 id=2 → clear EN"),

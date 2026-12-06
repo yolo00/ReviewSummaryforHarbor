@@ -16,7 +16,7 @@
 
     <!-- MOBILE TOP BAR -->
     <div class="mobile-topbar">
-        <button class="hamburger-btn" id="sidebarToggle" aria-label="Buka menu">
+        <button type="button" class="hamburger-btn" id="sidebarToggle" aria-label="Buka menu">
             <i class="fa-solid fa-bars"></i>
         </button>
         <!-- Logo Image Implementation for Mobile Bar -->
@@ -33,7 +33,7 @@
         <div class="sidebar-heading px-4 fw-800 fs-4">
             <!-- Logo Image Implementation for Sidebar Desktop -->
             <img src="{{ url_for('static', filename='Logo.png') }}" alt="Ferry Pulse Logo" class="brand-logo sidebar-brand-logo">
-            <button class="sidebar-close d-lg-none" id="sidebarClose" aria-label="Tutup menu">
+            <button type="button" class="sidebar-close d-lg-none" id="sidebarClose" aria-label="Tutup menu">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
@@ -44,7 +44,7 @@
                 <i class="fa-solid fa-filter me-1"></i> FILTER ANALISIS
             </p>
 
-            <label class="form-label fw-600 text-muted mb-1" style="font-size: 13px;">Pilih Pelabuhan</label>
+            <label for="filterPelabuhanSelect" class="form-label fw-600 text-muted mb-1" style="font-size: 13px;">Pilih Pelabuhan</label>
             <div class="multi-select-container mb-3">
                 <div class="input-group">
                     <span class="input-group-text bg-white border-end-0">
@@ -71,14 +71,14 @@
             <label class="form-label fw-600 text-muted mb-1" style="font-size: 13px;">Rentang Tanggal</label>
             <div class="row g-2 mb-2">
                 <div class="col-6">
-                    <label class="text-muted mb-1" style="font-size: 11px;">Dari:</label>
+                    <label for="filterTanggalFrom" class="text-muted mb-1" style="font-size: 11px;">Dari:</label>
                     <div class="input-group input-group-sm">
                         <span class="input-group-text bg-white border-end-0"><i class="fa-regular fa-calendar text-dark"></i></span>
                         <input type="date" id="filterTanggalFrom" class="form-control border-start-0 ps-0 fw-500" onchange="updateFilterState()">
                     </div>
                 </div>
                 <div class="col-6">
-                    <label class="text-muted mb-1" style="font-size: 11px;">Hingga:</label>
+                    <label for="filterTanggalTo" class="text-muted mb-1" style="font-size: 11px;">Hingga:</label>
                     <div class="input-group input-group-sm">
                         <span class="input-group-text bg-white border-end-0"><i class="fa-regular fa-calendar text-dark"></i></span>
                         <input type="date" id="filterTanggalTo" class="form-control border-start-0 ps-0 fw-500" onchange="updateFilterState()">
@@ -96,7 +96,7 @@
                 <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size: 12px;" onclick="resetTanggalFilter()">Reset Tanggal</button>
             </div>
 
-            <button class="btn btn-primary w-100 py-2 d-flex justify-content-center align-items-center gap-2"
+            <button type="button" class="btn btn-primary w-100 py-2 d-flex justify-content-center align-items-center gap-2"
                     onclick="loadAllData()">
                 <i class="fa-solid fa-play"></i> Muat Ulang Data
             </button>
@@ -132,10 +132,10 @@
 
         <div class="p-4 mt-3">
             <p class="text-muted mb-1" style="font-size: 11px;">
-                <i class="fa-solid fa-circle-info me-1"></i> Sumber data: Google Maps
+                <i class="fa-solid fa-circle-info me-1"></i> Sumber data: Google Maps (Anonim)
             </p>
             <p class="text-muted mb-0" style="font-size: 11px;">
-                Jumlah & periode ulasan mengikuti filter aktif.
+                Data tanpa identitas akun; jumlah & periode ulasan mengikuti filter aktif.
             </p>
         </div>
     </aside>
@@ -248,7 +248,7 @@
                 </div>
 
                 <!-- Tabel -->
-                <div class="card border-0 shadow-sm rounded-4 mb-5">
+                <div class="card border-0 shadow-sm rounded-4 mb-4">
                     <div class="card-header bg-white py-3 px-4 rounded-top-4 border-bottom-0 d-flex justify-content-between align-items-center"
                          data-bs-toggle="collapse" data-bs-target="#tableCollapse" style="cursor: pointer;">
                         <h6 class="mb-0 fw-700 text-muted">
@@ -483,15 +483,65 @@
                     <div class="col-lg-8">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
                             <h6 class="fw-800 mb-3">Sistem Uji Sentimen</h6>
-                            <textarea id="inputReview" class="form-control mb-3" rows="4" placeholder="Tulis ulasan..."></textarea>
-                            <button class="btn btn-primary fw-600" onclick="predictSingleText()">
+                            <textarea id="inputReview" class="form-control mb-3" rows="4"
+                                      aria-label="Masukkan teks ulasan untuk uji sentimen"
+                                      placeholder="Tulis ulasan..."></textarea>
+                            <button type="button" class="btn btn-primary fw-600" onclick="predictSingleText()">
                                 <i class="fa-solid fa-flask me-2"></i> Uji
                             </button>
                             <div id="singleResult" class="mt-4 d-none"></div>
                         </div>
                     </div>
+
+                    <!-- Panel Transparansi & AI Literacy pada Fitur Uji Langsung -->
+                    <div class="col-lg-4">
+                        <div class="card border-0 shadow-sm p-4 rounded-4 h-100" style="background-color: #E3F2FD;">
+                            <h6 class="fw-800 mb-2" style="color: #0D47A1;">
+                                <i class="fa-solid fa-shield-halved me-2"></i>Transparansi Uji Model
+                            </h6>
+                            <p class="small text-dark mb-2">
+                                Teks yang Anda masukkan diproses secara langsung oleh model <strong>TF-IDF & Linear SVC</strong> tanpa menyimpan identitas pengguna.
+                            </p>
+                            <ul class="small text-muted ps-3 mb-0">
+                                <li class="mb-1">Hindari memasukkan data pribadi (nomor HP, NIK, atau alamat email).</li>
+                                <li>Hasil klasifikasi bersifat prediktif dan dapat memiliki keterbatasan pada kalimat sarkasme.</li>
+                            </ul>
+                        </div>
+                    </div>
                 </div>
             </div>
+
+            <!-- ============ FOOTER DISCLAIMER ETIKA AI & PRIVASI (GLOBAL) ============ -->
+            <footer class="mt-5 pt-2">
+                <div class="card border-0 shadow-sm rounded-4 p-4"
+                     style="background-color: rgba(227, 242, 253, 0.75); border-left: 4px solid #0D47A1 !important;">
+                    <div class="d-flex align-items-start gap-3">
+                        <div class="fs-5 mt-1" style="color: #0D47A1;">
+                            <i class="fa-solid fa-scale-balanced"></i>
+                        </div>
+                        <div class="small text-dark">
+                            <h6 class="fw-800 mb-2" style="color: #0D47A1;">
+                                Catatan Etika AI & Privasi Data (Responsible AI — FerryPulse)
+                            </h6>
+                            <p class="mb-2 text-muted">
+                                Klasifikasi sentimen pada dashboard ini dihasilkan secara otomatis menggunakan model <em>Machine Learning</em>
+                                (<strong>TF-IDF & Linear SVC</strong>) berdasarkan ulasan publik Google Maps pada terminal feri di Batam untuk tujuan evaluasi kualitas layanan.
+                            </p>
+                            <ul class="mb-0 ps-3 text-muted">
+                                <li class="mb-1">
+                                    <strong>Privacy by Design & Data Minimization:</strong> Sistem tidak mengumpulkan nama akun pengulas serta menyensor informasi sensitif (nomor telepon/email) di dalam isi ulasan.
+                                </li>
+                                <li class="mb-1">
+                                    <strong>Mitigasi Bias & Keadilan:</strong> Nama pelabuhan disamarkan saat pelatihan model dan bobot kelas diseimbangkan agar evaluasi antar-terminal tetap objektif.
+                                </li>
+                                <li>
+                                    <strong>Batasan Prediksi AI:</strong> Hasil sentimen bersifat prediktif dan berpotensi keliru pada kalimat sarkasme atau bahasa gaul lokal, sehingga tetap memerlukan tinjauan manusia.
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </footer>
 
         </div>
     </main>
