@@ -15,6 +15,7 @@ import base64
 import os
 import json
 import re
+from collections import Counter
 
 import matplotlib
 matplotlib.use("Agg")  # WAJIB: backend non-interaktif untuk Flask
@@ -23,8 +24,8 @@ import seaborn as sns
 import pandas as pd
 import numpy as np
 from wordcloud import WordCloud
-from matplotlib.colors import LinearSegmentedColormap
-from matplotlib.patches import Rectangle
+from matplotlib.colors import LinearSegmentedColormap, to_rgb
+from matplotlib.patches import Patch, Rectangle
 
 # Gaya konsisten
 sns.set_style("whitegrid")
@@ -428,69 +429,173 @@ def chart_aspek_stacked(df):
     return _fig_to_base64(fig)
 
 
-def chart_wordcloud(df, only_negative=False, extra_stopwords=None):
+# ---------------------------------------------------------------------------
+# Word cloud berwarna sentimen
+# ---------------------------------------------------------------------------
+# Ukuran kata = frekuensi kemunculan. Warna kata = sentimen yang dominan pada
+# kata itu; makin dominan makin pekat. Abu-abu = saturasi nol (kata muncul merata
+# di semua sentimen, atau terlalu jarang untuk dinilai).
+_WC_STOPWORDS = frozenset({
+    "a", "i", "u", "e", "o", "nya", "pun", "lah", "kah", "yg", "aja", "udah",
+    # Bahasa Inggris umum & artikel
+    "the", "and", "to", "is", "it", "in", "for", "of", "are", "you", "from",
+    "not", "there", "this", "with", "on", "at", "but", "be", "as", "so",
+    "have", "that", "or", "if", "we", "was", "my", "can", "will", "like",
+    "no", "your", "about", "they", "what", "which", "who", "when", "where",
+    "why", "how", "all", "any", "both", "each", "few", "more", "most", "other",
+    "some", "such", "nor", "only", "own", "same", "than", "too", "don", "should",
+    "now", "am", "were", "been", "being", "has", "had", "do", "does", "did",
+    "doing", "an", "because", "until", "while", "by", "against", "between",
+    "into", "through", "during", "before", "after", "above", "below", "up",
+    "down", "out", "off", "over", "under", "again", "further", "then", "once",
+    "here", "just", "very", "its", "so", "as", "to",
+    # Kata hubung & kata umum Bahasa Indonesia yang sering muncul
+    "tidak", "di", "dan", "yang", "untuk", "dari", "ini", "itu", "ke", "ada",
+    "mereka", "kami", "kita", "saya", "pada", "adalah", "sebagai", "karena",
+    "bahwa", "oleh", "juga", "sudah", "bisa", "atau", "namun", "masih", "mau",
+    "jadi", "akan", "saat", "lagi", "perlu", "jika", "lain", "setelah", "beberapa",
+    "sampai", "tetapi", "dapat", "gak", "ga", "agak", "semua", "sekitar",
+    "seperti", "salah", "saja", "sih", "ya", "terus", "padahal", "walaupun",
+    "meskipun", "sedang", "telah", "sering", "kadang", "jarang", "pasti",
+    "mungkin", "boleh", "wajib", "serta", "pun", "kok", "kan", "dong", "deh"
+})
+
+# Hijau & merah sama dengan SENTIMENT_COLORS (heatmap). Netral digelapkan ke
+# amber karena kuning #FFCC00 nyaris tak terbaca di latar putih (kontras ~1,5:1).
+WC_COLORS = {"POSITIF": "#00B809", "NETRAL": "#E0A800", "NEGATIF": "#9D0003"}
+WC_UNCLEAR_COLOR = "#8A9099"
+WC_MIN_DOCS = 3                 # kata harus ada di >= 3 ulasan agar warnanya dipercaya
+WC_PRIOR_DOCS = 2.0             # kekuatan "tarikan" ke rata; kata langka lebih pucat
+WC_FILTER_MIN_DOMINANCE = 0.25  # ambang dominansi saat filter sentimen aktif
+WC_MAX_WORDS = 60
+_WC_TOKEN_RE = re.compile(r"\w[\w']+")  # sama dengan regex bawaan WordCloud
+
+
+def _wc_tokens(text, stopwords):
+    return [t for t in _WC_TOKEN_RE.findall(text.lower())
+            if t not in stopwords and not t.isdigit()]
+
+
+def _wc_word_stats(texts, sentiments, stopwords):
+    """Hitung frekuensi kata dan dominansi sentimen per kata.
+
+    Dominansi dihitung dari jumlah ULASAN (bukan jumlah kemunculan) yang memuat
+    kata itu di tiap kelas, dibagi ukuran kelasnya. Pembagian ini wajib karena
+    kelas tidak seimbang; tanpa itu hampir semua kata tampak positif.
+        p_c       = rate_c / sum(rate)          (rate_c = ulasan kelas c berisi kata / ukuran kelas c)
+        p_c'      = (n*p_c + prior/k) / (n + prior)   (kata langka ditarik ke rata)
+        dominansi = (max p' - 1/k) / (1 - 1/k)  -> 0 (merata) .. 1 (hanya satu kelas)
+    Hanya kelas yang ada di data terfilter yang dihitung (k). Bila k < 2,
+    dominansi tak bermakna sehingga tidak ada kata yang diberi skor.
+
+    Return: (Counter frekuensi kata, {kata: (kelas_dominan, dominansi)}).
+    """
+    classes = SENTIMENT_ORDER
+    pos = {c: i for i, c in enumerate(classes)}
+    freq = Counter()
+    docs = {}
+    n_class = [0] * len(classes)
+    for text, sent in zip(texts, sentiments):
+        toks = _wc_tokens(text, stopwords)
+        if not toks:
+            continue
+        freq.update(toks)
+        ci = pos.get(sent)
+        if ci is None:
+            continue
+        n_class[ci] += 1
+        for w in set(toks):
+            docs.setdefault(w, [0] * len(classes))[ci] += 1
+
+    present = [i for i, n in enumerate(n_class) if n > 0]
+    scores = {}
+    if len(present) < 2:
+        return freq, scores
+    k = len(present)
+    for w, d in docs.items():
+        n = sum(d)
+        if n < WC_MIN_DOCS:
+            continue
+        rates = np.array([d[i] / n_class[i] for i in present])
+        p = rates / rates.sum()
+        p = (n * p + WC_PRIOR_DOCS / k) / (n + WC_PRIOR_DOCS)
+        j = int(p.argmax())
+        scores[w] = (classes[present[j]], float((p[j] - 1.0 / k) / (1.0 - 1.0 / k)))
+    return freq, scores
+
+
+def _wc_rgb(score):
+    """Campur abu-abu (dominansi 0) -> warna kelas (dominansi 1)."""
+    if score is None:
+        return tuple(int(round(v * 255)) for v in to_rgb(WC_UNCLEAR_COLOR))
+    cls, dom = score
+    a, b = np.array(to_rgb(WC_UNCLEAR_COLOR)), np.array(to_rgb(WC_COLORS[cls]))
+    return tuple(int(round(v * 255)) for v in a + (b - a) * min(max(dom, 0.0), 1.0))
+
+
+def chart_wordcloud(df, sentiments=None, extra_stopwords=None):
+    """Word cloud dengan warna sentimen.
+
+    sentiments: daftar kelas ("POSITIF"/"NETRAL"/"NEGATIF"). Bila diisi, hanya
+    kata yang kelas dominannya termasuk daftar itu (dan dominansinya >=
+    WC_FILTER_MIN_DOMINANCE) yang ditampilkan. Filter pelabuhan & tanggal
+    dilakukan pemanggil (app.apply_data_filters) sebelum df masuk ke sini.
+    """
     if "final_text" not in df.columns:
         return _placeholder("Data teks tidak tersedia")
 
-    if only_negative:
-        df = _normalize_sentiment(df)
-        if "_sentimen" not in df.columns:
-            return _placeholder("Data sentimen tidak tersedia untuk filter negatif")
-        df = df[df["_sentimen"] == "NEGATIF"]
-        if df.empty:
-            return _placeholder("Tidak ada ulasan negatif")
+    wanted = {str(x).strip().upper() for x in (sentiments or [])}
+    selected = [c for c in SENTIMENT_ORDER if c in wanted]
 
-    texts = df["final_text"].dropna().astype(str)
-    combined = " ".join(texts.tolist()).strip()
-    if not combined:
+    df = _normalize_sentiment(df)
+    has_sent = "_sentimen" in df.columns
+    if selected and not has_sent:
+        return _placeholder("Data sentimen tidak tersedia untuk filter ini")
+
+    texts = df["final_text"].fillna("").astype(str).tolist()
+    sents = df["_sentimen"].tolist() if has_sent else [None] * len(texts)
+
+    stopwords = set(_WC_STOPWORDS)
+    if extra_stopwords:
+        stopwords |= {str(w).lower() for w in extra_stopwords}
+
+    freq, scores = _wc_word_stats(texts, sents, stopwords)
+    if not freq:
         return _placeholder("Tidak ada teks")
 
-    # Stopwords dasar + kata-kata umum/penghubung/bahasa inggris yang ingin dibuang
-    stopwords = {
-        "a", "i", "u", "e", "o", "nya", "pun", "lah", "kah", "yg", "aja", "udah",
-        # Bahasa Inggris umum & artikel
-        "the", "and", "to", "is", "it", "in", "for", "of", "are", "you", "from",
-        "not", "there", "this", "with", "on", "at", "but", "be", "as", "so",
-        "have", "that", "or", "if", "we", "was", "my", "can", "will", "like",
-        "no", "your", "about", "they", "what", "which", "who", "when", "where",
-        "why", "how", "all", "any", "both", "each", "few", "more", "most", "other",
-        "some", "such", "nor", "only", "own", "same", "than", "too", "don", "should",
-        "now", "am", "were", "been", "being", "has", "had", "do", "does", "did",
-        "doing", "an", "because", "until", "while", "by", "against", "between",
-        "into", "through", "during", "before", "after", "above", "below", "up",
-        "down", "out", "off", "over", "under", "again", "further", "then", "once",
-        "here", "just", "very", "its", "so", "as", "to",
-        # Kata hubung & kata umum Bahasa Indonesia yang sering muncul
-        "tidak", "di", "dan", "yang", "untuk", "dari", "ini", "itu", "ke", "ada",
-        "mereka", "kami", "kita", "saya", "pada", "adalah", "sebagai", "karena",
-        "bahwa", "oleh", "juga", "sudah", "bisa", "atau", "namun", "masih", "mau",
-        "jadi", "akan", "saat", "lagi", "perlu", "jika", "lain", "setelah", "beberapa",
-        "sampai", "tetapi", "dapat", "gak", "ga", "agak", "semua", "sekitar",
-        "seperti", "salah", "saja", "sih", "ya", "terus", "padahal", "walaupun",
-        "meskipun", "sedang", "telah", "sering", "kadang", "jarang", "pasti",
-        "mungkin", "boleh", "wajib", "serta", "pun", "kok", "kan", "dong", "deh"
-    }
-    
-    if extra_stopwords:
-        stopwords |= set(extra_stopwords)
+    if selected:
+        freq = {w: c for w, c in freq.items()
+                if w in scores and scores[w][0] in selected
+                and scores[w][1] >= WC_FILTER_MIN_DOMINANCE}
+        if not freq:
+            return _placeholder("Tidak ada kata dominan untuk filter ini")
+
+    def color_func(word, **kwargs):
+        return "rgb(%d, %d, %d)" % _wc_rgb(scores.get(word))
 
     try:
         wc = WordCloud(
             width=800, height=400, background_color="white",
-            colormap="Blues", max_words=60, collocations=False, # Menggunakan colormap 'Blues' agar selaras dengan tema web
-            min_font_size=10, stopwords=stopwords,
-        ).generate(combined)
+            max_words=WC_MAX_WORDS, min_font_size=10,
+            color_func=color_func, random_state=42,
+        ).generate_from_frequencies(dict(freq))
     except ValueError:
         return _placeholder("Teks terlalu sedikit")
 
-    fig, ax = plt.subplots(figsize=(8, 4))
+    fig, ax = plt.subplots(figsize=(8, 4.5))
     ax.imshow(wc, interpolation="bilinear")
     ax.axis("off")
-    ax.set_title(
-        "Word Cloud" + (" Ulasan Negatif" if only_negative else ""),
-        fontsize=13, pad=10,
-    )
-    fig.tight_layout()
+    title = "Word Cloud"
+    if selected:
+        title += " \u2014 kata dominan " + ", ".join(SENTIMENT_LABELS[c] for c in selected)
+    ax.set_title(title, fontsize=13, pad=10)
+
+    shown = selected or list(SENTIMENT_ORDER)
+    handles = [Patch(facecolor=WC_COLORS[c], label=SENTIMENT_LABELS[c]) for c in shown]
+    if not selected:  # kata abu-abu disembunyikan saat filter aktif
+        handles.append(Patch(facecolor=WC_UNCLEAR_COLOR, label="Tak jelas"))
+    fig.legend(handles=handles, loc="lower center", ncol=len(handles), frameon=False, fontsize=9)
+    fig.tight_layout(rect=(0, 0.07, 1, 1))
     return _fig_to_base64(fig)
 
 

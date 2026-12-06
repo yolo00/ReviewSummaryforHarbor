@@ -336,6 +336,21 @@
                     <div class="col-12">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
                             <h6 class="fw-800 mb-3">Word Cloud <span class="badge bg-secondary ms-2">Python</span></h6>
+                            <div class="d-flex flex-wrap align-items-center gap-3 mb-3 small">
+                                <span class="text-muted">Tampilkan hanya kata dominan:</span>
+                                <div class="form-check form-check-inline m-0">
+                                    <input class="form-check-input wc-sentiment" type="checkbox" id="wcSentPos" value="POSITIF">
+                                    <label class="form-check-label" for="wcSentPos">Positif</label>
+                                </div>
+                                <div class="form-check form-check-inline m-0">
+                                    <input class="form-check-input wc-sentiment" type="checkbox" id="wcSentNet" value="NETRAL">
+                                    <label class="form-check-label" for="wcSentNet">Netral</label>
+                                </div>
+                                <div class="form-check form-check-inline m-0">
+                                    <input class="form-check-input wc-sentiment" type="checkbox" id="wcSentNeg" value="NEGATIF">
+                                    <label class="form-check-label" for="wcSentNeg">Negatif</label>
+                                </div>
+                            </div>
                             <div class="text-center position-relative" style="min-height: 220px;">
                                 <img id="imgWordcloud" class="img-fluid rounded" alt="Memuat WordCloud..."
                                      onerror="this.style.display='none'; document.getElementById('imgWordcloudFallback').style.display='block';">
@@ -344,6 +359,12 @@
                                     Tidak ada data untuk filter ini, atau Word Cloud belum tersedia.
                                 </div>
                             </div>
+                            <p class="text-muted small mt-2 mb-0">
+                                <i class="fa-solid fa-circle-info me-1"></i>
+                                Ukuran kata = frekuensi. Warna = sentimen yang dominan pada kata itu; makin pekat, makin dominan.
+                                Abu-abu = muncul merata di semua sentimen atau terlalu jarang untuk dinilai.
+                                Isi mengikuti filter pelabuhan dan tanggal dashboard.
+                            </p>
                         </div>
                     </div>
                 </div>

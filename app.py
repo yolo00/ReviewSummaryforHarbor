@@ -260,21 +260,33 @@ def get_terms():
     except FileNotFoundError:
         return jsonify({"status": "error", "message": "Model belum dilatih."}), 404
 
+def _parse_sentiments_arg(value):
+    """`sentiments=POSITIF,NETRAL` -> ["POSITIF", "NETRAL"] (nilai tak dikenal dibuang)."""
+    allowed = {"POSITIF", "NETRAL", "NEGATIF"}
+    return [x for x in (p.strip().upper() for p in (value or "").split(",")) if x in allowed]
+
+def _load_filtered_processed():
+    """Baca CSV processed lalu terapkan filter pelabuhan & tanggal dari query string.
+    Return (df, proc_path, None) atau (None, None, (response, status)) bila gagal."""
+    ports = _resolve_ports_from_request()
+    from_date = (request.args.get("from") or "").strip() or None
+    to_date = (request.args.get("to") or "").strip() or None
+    proc_path = resolve_processed_path()
+    if not proc_path:
+        return None, None, (jsonify({"status": "error", "message": "Data processed belum tersedia."}), 404)
+    try: df = pd.read_csv(proc_path).fillna("")
+    except Exception as e:
+        return None, None, (jsonify({"status": "error", "message": str(e)}), 500)
+    return apply_data_filters(df, ports, from_date, to_date), proc_path, None
+
 @app.route("/api/charts", methods=["GET"])
 def get_charts():
     try: from modules import visualization as viz
     except ImportError as e: return jsonify({"status": "error", "message": f"Gagal import visualization: {e}."}), 500
 
-    ports = _resolve_ports_from_request()
-    from_date = (request.args.get("from") or "").strip() or None
-    to_date = (request.args.get("to") or "").strip() or None
-    proc_path = resolve_processed_path()
-    if not proc_path: return jsonify({"status": "error", "message": "Data processed belum tersedia."}), 404
-
-    try: df = pd.read_csv(proc_path).fillna("")
-    except Exception as e: return jsonify({"status": "error", "message": str(e)}), 500
-
-    df = apply_data_filters(df, ports, from_date, to_date)
+    df, proc_path, err = _load_filtered_processed()
+    if err: return err
+    sentiments = _parse_sentiments_arg(request.args.get("sentiments"))
 
     try:
         # Confusion matrix = evaluasi global model, tidak bergantung pada filter,
@@ -284,7 +296,7 @@ def get_charts():
         if df.empty:
             message = "Tidak ada data setelah filter."
         else:
-            charts["wordcloud"] = viz.chart_wordcloud(df)
+            charts["wordcloud"] = viz.chart_wordcloud(df, sentiments=sentiments)
             charts["heatmap"] = viz.chart_heatmap(df)
         return jsonify({
             "status": "success",
@@ -294,6 +306,28 @@ def get_charts():
         })
     except Exception as e:
         return jsonify({"status": "error", "message": f"Gagal membuat chart: {e}"}), 500
+
+@app.route("/api/wordcloud", methods=["GET"])
+def get_wordcloud():
+    """Hanya word cloud; dipakai checkbox filter sentimen agar heatmap &
+    confusion matrix tidak ikut dirender ulang."""
+    try: from modules import visualization as viz
+    except ImportError as e: return jsonify({"status": "error", "message": f"Gagal import visualization: {e}."}), 500
+
+    df, proc_path, err = _load_filtered_processed()
+    if err: return err
+    sentiments = _parse_sentiments_arg(request.args.get("sentiments"))
+
+    try:
+        image = None if df.empty else viz.chart_wordcloud(df, sentiments=sentiments)
+        return jsonify({
+            "status": "success",
+            "message": "Tidak ada data setelah filter." if df.empty else None,
+            "image": image,
+            "meta": {"rows_after_filter": int(len(df)), "sentiments": sentiments}
+        })
+    except Exception as e:
+        return jsonify({"status": "error", "message": f"Gagal membuat word cloud: {e}"}), 500
 
 if __name__ == "__main__":
     debug = os.environ.get("FLASK_DEBUG", "0") == "1"

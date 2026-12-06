@@ -384,10 +384,17 @@ function applyFiltersToData() {
     try { renderChartTrenAspek(); } catch (e) { console.error("Error Tren Aspek:", e); }
     try { renderChartAspekStacked(); } catch (e) { console.error("Error Aspek Stacked:", e); }
 
-    const portsParam = selectedPorts.includes("ALL") ? "" : selectedPorts.join(",");
-    const fromParam = document.getElementById("filterTanggalFrom").value || "";
-    const toParam = document.getElementById("filterTanggalTo").value || "";
-    refreshChartsFromPython(portsParam, fromParam, toParam);
+    const f = getChartFilterParams();
+    refreshChartsFromPython(f.ports, f.from, f.to);
+}
+
+// Filter pelabuhan & tanggal yang sedang aktif, dalam format query string chart Python.
+function getChartFilterParams() {
+    return {
+        ports: selectedPorts.includes("ALL") ? "" : selectedPorts.join(","),
+        from: document.getElementById("filterTanggalFrom").value || "",
+        to: document.getElementById("filterTanggalTo").value || ""
+    };
 }
 
 /* ============ 1. RENDER CHART.JS ============ */
@@ -814,15 +821,45 @@ function renderChartAspekStacked() {
 
 /* ============ 2. FETCH GAMBAR PYTHON ============ */
 let chartRequestSeq = 0;
+// Dipakai bersama oleh refreshChartsFromPython & refreshWordcloud: hanya respons
+// terbaru yang boleh menimpa gambar word cloud.
+let wordcloudRequestSeq = 0;
+
+// Kelas sentimen yang dicentang di kartu Word Cloud, mis. "POSITIF,NEGATIF" ("" = semua).
+function getWordcloudSentiments() {
+    return Array.from(document.querySelectorAll(".wc-sentiment:checked"))
+        .map(cb => cb.value).join(",");
+}
+
+function setChartImage(id, base64) {
+    const imgEl = document.getElementById(id);
+    if (!imgEl) return;
+    const fallback = document.getElementById(id + 'Fallback');
+    if (base64) {
+        imgEl.src = base64;
+        imgEl.alt = "";
+        imgEl.style.display = ""; // pastikan tampil kembali
+        if (fallback) fallback.style.display = 'none';
+    } else {
+        // Tidak ada gambar untuk filter ini (mis. data kosong):
+        // jangan biarkan gambar filter sebelumnya tetap tampil.
+        imgEl.removeAttribute('src');
+        imgEl.alt = "";
+        imgEl.style.display = 'none';
+        if (fallback) fallback.style.display = 'block';
+    }
+}
 
 async function refreshChartsFromPython(ports, from, to) {
     const mySeq = ++chartRequestSeq;
+    const wcSeq = ++wordcloudRequestSeq;
     // `ports` = daftar pelabuhan dipisah koma ("" = semua pelabuhan).
     // Harus dikirim sebagai `ports`; parameter lama `port` hanya untuk satu pelabuhan.
     const params = new URLSearchParams({
         ports: ports || "",
         from:  from  || "",
-        to:    to    || ""
+        to:    to    || "",
+        sentiments: getWordcloudSentiments()
     });
     const imgIds = ["imgWordcloud", "imgHeatmap", "imgConfusion"];
 
@@ -848,22 +885,8 @@ async function refreshChartsFromPython(ports, from, to) {
         };
 
         for (const [id, base64] of Object.entries(mapping)) {
-            const imgEl = document.getElementById(id);
-            if (!imgEl) continue;
-            const fallback = document.getElementById(id + 'Fallback');
-            if (base64) {
-                imgEl.src = base64;
-                imgEl.alt = "";
-                imgEl.style.display = ""; // pastikan tampil kembali
-                if (fallback) fallback.style.display = 'none';
-            } else {
-                // Tidak ada gambar untuk filter ini (mis. data kosong):
-                // jangan biarkan gambar filter sebelumnya tetap tampil.
-                imgEl.removeAttribute('src');
-                imgEl.alt = "";
-                imgEl.style.display = 'none';
-                if (fallback) fallback.style.display = 'block';
-            }
+            if (id === "imgWordcloud" && wcSeq !== wordcloudRequestSeq) continue;
+            setChartImage(id, base64);
         }
     } catch (err) {
         if (mySeq !== chartRequestSeq) return;
@@ -874,6 +897,37 @@ async function refreshChartsFromPython(ports, from, to) {
         });
     }
 }
+
+// Hanya memuat ulang word cloud (dipanggil saat checkbox sentimen berubah),
+// sehingga heatmap & confusion matrix tidak ikut dirender ulang.
+async function refreshWordcloud() {
+    const wcSeq = ++wordcloudRequestSeq;
+    const f = getChartFilterParams();
+    const params = new URLSearchParams({
+        ports: f.ports, from: f.from, to: f.to,
+        sentiments: getWordcloudSentiments()
+    });
+    const imgEl = document.getElementById("imgWordcloud");
+    if (imgEl && !imgEl.src.startsWith('data:image')) imgEl.alt = "⏳ Memuat...";
+    try {
+        const res = await fetch(`/api/wordcloud?${params.toString()}`);
+        const data = await res.json();
+        if (wcSeq !== wordcloudRequestSeq) return;
+        if (!res.ok || data.status !== "success") {
+            throw new Error(data.message || `Server status ${res.status}`);
+        }
+        setChartImage("imgWordcloud", data.image);
+    } catch (err) {
+        if (wcSeq !== wordcloudRequestSeq) return;
+        console.error("Gagal memuat word cloud:", err);
+        if (imgEl) imgEl.alt = "❌ Gagal memuat (Cek Console)";
+    }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll(".wc-sentiment")
+        .forEach(cb => cb.addEventListener("change", refreshWordcloud));
+});
 
 /* ============ RENDER TABEL & TEKS ============ */
 function renderFilteredData(processedList, rawList) {
