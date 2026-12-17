@@ -39,13 +39,13 @@ SLANG_DICT = {
     'klo': 'kalau', 'klw': 'kalau', 'kl': 'kalau',
     'tdk': 'tidak', 'gak': 'tidak', 'ga': 'tidak', 'gk': 'tidak',
     'nggak': 'tidak', 'ngga': 'tidak', 'enggak': 'tidak', 'engga': 'tidak',
-    'nggk': 'tidak', 'tak': 'tidak',
+    'nggk': 'tidak', 'tak': 'tidak', 'alian' : 'kalian',
     'dgn': 'dengan', 'dg': 'dengan', 'krn': 'karena', 'karna': 'karena',
     'tp': 'tapi', 'cpt': 'cepat', 'lmbat': 'lambat', 'lmbt': 'lambat',
     'udh': 'sudah', 'sdh': 'sudah', 'blm': 'belum', 'jgn': 'jangan',
     'bs': 'bisa', 'sy': 'saya', 'org': 'orang', 'jg': 'juga', 'sm': 'sama',
     'yg': 'yang', 'utk': 'untuk', 'dr': 'dari', 'trs': 'terus',
-    'mantab': 'mantap', 'oke': 'ok',
+    'mantab': 'mantap', 'oke': 'ok', 'sg' : 'singapura',
 }
 
 ID_KEYWORDS = {
