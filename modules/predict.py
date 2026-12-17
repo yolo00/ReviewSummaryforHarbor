@@ -1,5 +1,6 @@
 import os
 import re
+from collections import Counter
 import joblib
 import pandas as pd
 
@@ -95,7 +96,30 @@ class SVMSentimentAnalyzer:
         else:
             prediction = top_class
 
-        return prediction, prob_dict
+        # Sensitivitas kata: bandingkan probabilitas kelas hasil setelah semua
+        # kemunculan satu token dihapus dari teks yang benar-benar masuk model.
+        tokens = final_text.split()
+        word_counts = Counter(tokens)
+        words = list(word_counts)
+        ablated_texts = [
+            " ".join(token for token in tokens if token != word)
+            for word in words
+        ]
+        ablated_probabilities = self.pipeline.predict_proba(ablated_texts)
+        target_index = list(classes).index(prediction)
+        baseline_prob = float(probabilities[target_index])
+        word_scores = []
+        for word, after in zip(words, ablated_probabilities):
+            after_prob = float(after[target_index])
+            word_scores.append({
+                "word": word,
+                "count": word_counts[word],
+                "score": round(baseline_prob - after_prob, 4),
+                "probability_without": round(after_prob, 4),
+            })
+        word_scores.sort(key=lambda item: abs(item["score"]), reverse=True)
+
+        return prediction, prob_dict, final_text, word_scores
 
     def process_dataframe(self, df, text_column="final_text"):
         """
