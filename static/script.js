@@ -1402,8 +1402,30 @@ async function predictSingleText() {
             resultDiv.style.backgroundColor = bg;
             resultDiv.style.border = `1px solid ${color}`;
             resultDiv.style.color = color;
+            const cleanText = String(data.clean_text || "");
+            const detailId = "singleWordDetails";
+            const wordScores = Array.isArray(data.word_scores) ? data.word_scores : [];
+            const wordRows = wordScores.map(item => {
+                const score = Number(item.score) || 0;
+                const scoreClass = score > 0 ? "text-success" : (score < 0 ? "text-danger" : "text-muted");
+                const meaning = score > 0 ? "positif" : (score < 0 ? "negatif" : "netral");
+                return `<li class="d-flex justify-content-between gap-3 py-1"><span><strong>${escapeHtml(item.word)}</strong> <small class="text-muted">×${Number(item.count) || 1}</small></span><span class="${scoreClass}">${score > 0 ? "+" : ""}${(score * 100).toFixed(1)} % · ${meaning}</span></li>`;
+            }).join("");
             resultDiv.innerHTML = `<strong>Hasil:</strong> <span class="badge fs-6" style="background-color:${color}; color:#fff;">${escapeHtml(pred)}</span>` +
-                (prob ? `<br><small class="mt-2 d-block" style="color: var(--muted);">${escapeHtml(prob)}</small>` : "");
+                (cleanText ? `<div class="mt-2"><strong>Teks bersih yang dianalisis:</strong> <span>${escapeHtml(cleanText)}</span></div>` : "") +
+                (prob ? `<br><small class="mt-2 d-block" style="color: var(--muted);">${escapeHtml(prob)}</small>` : "") +
+                `<div class="mt-2"><button type="button" class="btn btn-sm btn-outline-primary" data-detail-target="${detailId}" aria-expanded="false">Lihat detail per kata</button>` +
+                `<div id="${detailId}" class="d-none mt-2"><p class="small mb-1">Perubahan probabilitas kelas <strong>${escapeHtml(pred)}</strong> saat semua kemunculan kata dihapus satu per satu:</p>` +
+                `<ul class="list-unstyled mb-1">${wordRows || '<li class="small text-muted">Tidak ada skor kata.</li>'}</ul>` +
+                `<small class="text-muted">Skor positif berarti kata mendukung kelas hasil; skor negatif berarti kata mengurangi probabilitasnya. Skor ini menunjukkan sensitivitas model, bukan sebab-akibat, dan tidak dijumlahkan.</small></div></div>`;
+            const detailButton = resultDiv.querySelector("[data-detail-target]");
+            const detailPanel = document.getElementById(detailId);
+            detailButton.addEventListener("click", () => {
+                const expanded = detailButton.getAttribute("aria-expanded") === "true";
+                detailButton.setAttribute("aria-expanded", String(!expanded));
+                detailButton.textContent = expanded ? "Lihat detail per kata" : "Sembunyikan detail";
+                detailPanel.classList.toggle("d-none", expanded);
+            });
         } else {
             resultDiv.className = "alert alert-danger mt-3 mb-0 shadow-sm";
             resultDiv.textContent = data.message || "Terjadi kesalahan pada server.";

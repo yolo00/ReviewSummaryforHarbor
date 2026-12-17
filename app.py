@@ -230,8 +230,8 @@ def predict_single():
     text = req.get("text", "")
     if not isinstance(text, str) or not text.strip(): return jsonify({"status": "error", "message": "Masukkan teks ulasan yang valid."}), 400
     try:
-        prediction, probs = get_analyzer().predict_single(text.strip())
-        return jsonify({"status": "success", "text": text, "prediction": prediction, "probabilities": probs})
+        prediction, probs, clean_text, word_scores = get_analyzer().predict_single(text.strip())
+        return jsonify({"status": "success", "text": text, "clean_text": clean_text, "prediction": prediction, "probabilities": probs, "word_scores": word_scores})
     except InputTidakValid as e:
         return jsonify({"status": "error", "message": str(e)}), 400
     except FileNotFoundError:

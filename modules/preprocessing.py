@@ -41,7 +41,11 @@ CUSTOM_STOPWORDS = {
     'kalau', 'lalu', 'sama', 'guna', 'lewat', 'apa', 'cuma',
     'terlalu', 'saja', 'sudah', 'akan', 'ada', 'jadi', 'pun',
     'lah', 'kah', 'tah', 'nih', 'tuh', 'dong', 'deh', 'kok',
-    'sih', 'ya', 'yah', 'yo', 'wkwk', 'hehe', 'haha',
+    'sih', 'ya', 'yah', 'yo', 'wkwk', 'hehe', 'haha', 'hahaha'
+    
+    'eh','bang','neng','pak','bu','yah','tuh','noh','sih',
+    'mampir','boleh','kasih','terus','perubahan','mungkin','tambah', 'ditambah',
+
 
     # Kata kerja/kata benda umum yang sering muncul sebagai pengisi kalimat
     'orang', 'buat', 'bawa', 'datang', 'keluar', 'masuk', 'lihat',
@@ -52,6 +56,27 @@ CUSTOM_STOPWORDS = {
 }
 
 SLANG_DICT = {
+    'lwt' : 'lewat',
+    'mo': 'mau',
+    'kemane': 'ke mana',
+    'kaga': 'tidak',
+    'numpang': 'menumpang',
+    'lewatan': 'lewat',
+    'aje': 'saja',
+    'noh': 'itu',
+    'ga': 'tidak',
+    'luas': 'luas',
+    'sikit': 'sedikit',
+    'nebrang': 'seberang',
+    'nyebrang': 'seberang',
+    'nyebrangin': 'seberangkan',
+    'sebrang': 'seberang',
+    'sebrangin': 'seberangkan',
+    'disebrang': 'di seberang',
+    'kesebrang': 'ke seberang',
+    'kesana': 'ke sana',
+    'tp' : 'tapi',
+    'sutris' : 'stres',
     'tksi': 'taksi',
     'taxy': 'taksi',
     'prkir': 'parkir',
@@ -1474,6 +1499,7 @@ def _run_translate_diagnostics():
 
 def _run_detection_tests():
     samples = [
+
         ("Bagus saya senang", "id", "sanity"),
         ("Pelayanannya sangat bagus", "id", "sanity"),
         ("Musholla yg nyaman", "id", "short_default"),
