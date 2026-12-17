@@ -2,11 +2,14 @@ import argparse
 import hashlib
 import json
 import os
+import random
 import re
+import shutil
 import sys
 import time
 import emoji
 import pandas as pd
+import requests
 from Sastrawi.Stemmer.StemmerFactory import StemmerFactory
 from Sastrawi.StopWordRemover.StopWordRemoverFactory import StopWordRemoverFactory
 from deep_translator import GoogleTranslator
@@ -29,23 +32,93 @@ DOMAIN_STOPWORDS = {
 
 # Nama lokasi tujuan hanya dihapus setelah stemming untuk final_text
 LOCATION_STOPWORDS_FOR_FINAL = {
-    'singapore', 'singapura', 'bintan', 'tanjung', 'pinang',
+    'kepri', 'karimun', 'dumai', 'balai', 'dabo', 'johor', 'nongsa',
+    'tanjungpinang', 'batam', 'bintang', 'pulau', 'kota', 'internasional', 'domestik'
 }
 
-CUSTOM_STOPWORDS = set()
+CUSTOM_STOPWORDS = {
+    # Kata penghubung / partikel / kata tugas umum
+    'kalau', 'lalu', 'sama', 'guna', 'lewat', 'apa', 'cuma',
+    'terlalu', 'saja', 'sudah', 'akan', 'ada', 'jadi', 'pun',
+    'lah', 'kah', 'tah', 'nih', 'tuh', 'dong', 'deh', 'kok',
+    'sih', 'ya', 'yah', 'yo', 'wkwk', 'hehe', 'haha',
+
+    # Kata kerja/kata benda umum yang sering muncul sebagai pengisi kalimat
+    'orang', 'buat', 'bawa', 'datang', 'keluar', 'masuk', 'lihat',
+    'hubung', 'bangun', 'tingkat', 'saran', 'libur', 'pagi', 'malam',
+    'tahun', 'kesini', 'kesana', 'sekitar', 'bagian', 'sisi', 'arah',
+    'tempat', 'lokasi', 'area', 'pintu', 'jalan', 'naik', 'turun',
+    'pergi', 'pulang', 'sampai', 'tiba', 'tunggu', 'nunggu',
+}
 
 SLANG_DICT = {
-    'bgus': 'bagus', 'bgt': 'banget', 'bgs': 'bagus', 'brg': 'barang',
-    'klo': 'kalau', 'klw': 'kalau', 'kl': 'kalau',
-    'tdk': 'tidak', 'gak': 'tidak', 'ga': 'tidak', 'gk': 'tidak',
-    'nggak': 'tidak', 'ngga': 'tidak', 'enggak': 'tidak', 'engga': 'tidak',
-    'nggk': 'tidak', 'tak': 'tidak', 'alian' : 'kalian',
-    'dgn': 'dengan', 'dg': 'dengan', 'krn': 'karena', 'karna': 'karena',
-    'tp': 'tapi', 'cpt': 'cepat', 'lmbat': 'lambat', 'lmbt': 'lambat',
-    'udh': 'sudah', 'sdh': 'sudah', 'blm': 'belum', 'jgn': 'jangan',
-    'bs': 'bisa', 'sy': 'saya', 'org': 'orang', 'jg': 'juga', 'sm': 'sama',
-    'yg': 'yang', 'utk': 'untuk', 'dr': 'dari', 'trs': 'terus',
-    'mantab': 'mantap', 'oke': 'ok', 'sg' : 'singapura',
+    'tksi': 'taksi',
+    'taxy': 'taksi',
+    'prkir': 'parkir',
+    'prkiran': 'parkiran',
+    'parkiran': 'parkir',
+    'tkt': 'tiket',
+    'tik': 'tiket',
+    'fslts': 'fasilitas',
+    'fasilts': 'fasilitas',
+    'nyamn': 'nyaman',
+    'brsih': 'bersih',
+    'rmai': 'ramai',
+    'spi': 'sepi',
+    'lmyan': 'lumayan',
+    'bgtu': 'begitu',
+    'gtu': 'begitu',
+    'gini': 'begini',
+    'bgn': 'begini',
+    'emg': 'memang',
+    'emang': 'memang',
+    'bener': 'benar',
+    'beneran': 'benar',
+    'bgt': 'banget',
+    'bngt': 'banget',
+    'bngat': 'banget',
+    'skali': 'sekali',
+    'bgtu': 'begitu',
+    'hrs': 'harus',
+    'hrus': 'harus',
+    'dpt': 'dapat',
+    'dpn': 'depan',
+    'blkng': 'belakang',
+    'blkg': 'belakang',
+    'dkt': 'dekat',
+    'jauh': 'jauh',
+    'mhal': 'mahal',
+    'mrh': 'murah',
+    'antri': 'antre',
+    'ngantri': 'antre',
+    'antrian': 'antre',
+    'bking': 'booking',
+    'boking': 'booking',
+    'imigrasi': 'imigrasi',
+    'paspor': 'paspor',
+    'bawaan': 'barang',
+    'brg': 'barang',
+    'org': 'orang',
+    'bkin': 'buat',
+    'bikin': 'buat',
+    'kalo': 'kalau',
+    'kl': 'kalau',
+    'pd': 'pada',
+    'drpd': 'daripada',
+    'spy': 'supaya',
+    'biar': 'agar',
+    'aj': 'saja',
+    'aja': 'saja',
+    'ajah': 'saja',
+    'doang': 'saja',
+    'mulu': 'terus',
+    'trus': 'terus',
+    'bgt': 'banget',
+    'mantul': 'mantap',
+    'keren': 'keren',
+    'ok': 'oke',
+    'oke': 'oke',
+    'tg': 'tanjung',
 }
 
 ID_KEYWORDS = {
@@ -151,13 +224,30 @@ TRANSLATE_LANGS = {'en', 'ms'}
 MIN_WORDS_FOR_DETECTION = 5
 MAX_TRANSLATE_CHARS = 4900
 
-TRANSLATE_MIN_INTERVAL = 0.35
-TRANSLATE_MAX_RETRIES = 2
-TRANSLATE_BACKOFF_BASE = 2.0
-TRANSLATE_RATE_LIMIT_COOLDOWN = 30.0
+# --- Pengaturan translasi -----------------------------------------------------
+TRANSLATE_MIN_INTERVAL = 0.5           # jeda minimum antar request (detik)
+TRANSLATE_MAX_RETRIES = 2              # retry per teks (total percobaan = 1 + ini)
+TRANSLATE_BACKOFF_BASE = 2.0           # backoff error umum: 2s, 4s, ...
+TRANSLATE_RATE_LIMIT_COOLDOWN = 15.0   # backoff rate limit: 15s, 30s, 60s (+jitter)
+TRANSLATE_BACKOFF_MAX = 60.0
 
+# Circuit breaker: dihitung per TEKS yang gagal setelah semua retry,
+# bukan per percobaan. Setelah trip, jalankan cooldown lalu coba lagi (half-open).
 TRANSLATE_CIRCUIT_BREAKER_THRESHOLD = 3
+TRANSLATE_CIRCUIT_COOLDOWN = 120.0     # cooldown trip pertama (detik), lalu x2
+TRANSLATE_CIRCUIT_COOLDOWN_MAX = 900.0
+TRANSLATE_CIRCUIT_MAX_TRIPS = 3        # trip beruntun sebelum translasi dihentikan
+
+# Setelah satu putaran penuh, baris yang masih gagal dicoba lagi (dengan jeda)
+TRANSLATE_RETRY_PASSES = 2
+TRANSLATE_PASS_COOLDOWN = 300.0
 TRANSLATE_CACHE_SAVE_INTERVAL = 5
+
+# Mode menjalankan preprocessing
+MODE_FULL = "full"                # dari awal
+MODE_RETRANSLATE = "retranslate"  # mulai dari translasi (hanya ulasan EN/MS yang belum berhasil)
+MODE_CLEAN = "clean"              # mulai dari cleaning untuk semua ulasan
+MODES = (MODE_FULL, MODE_RETRANSLATE, MODE_CLEAN)
 
 SKIP_TRANSLATE = os.environ.get("SKIP_TRANSLATE", "0") == "1"
 
@@ -169,6 +259,48 @@ TRANSLATION_STATUSES = {
     "failed_other": "❌ Gagal: error lain",
     "skipped_circuit_open": "⏸  Skip: circuit breaker",
 }
+# Status yang berarti translasi belum berhasil dan layak dicoba ulang
+TRANSLATION_FAILED_STATUSES = {"failed_rate_limit", "failed_other", "skipped_circuit_open"}
+TRANSLATION_OK_STATUSES = {"success", "cached"}
+
+# Penanda hasil sensor PII (muncul di CSV yang sudah diproses)
+REDACTION_MARKER_REGEX = re.compile(r'\[(?:phone|email)_redacted\]', re.IGNORECASE)
+
+# --- Engine translasi ---------------------------------------------------------
+# deep : deep_translator.GoogleTranslator (halaman translate.google.com/m)
+# gtx  : endpoint JSON translate.googleapis.com (kuota/blokir terpisah dari 'deep')
+# auto : coba 'deep' dulu, jika gagal/diblokir pindah ke 'gtx' (dan sebaliknya)
+ENGINES = ("auto", "deep", "gtx")
+ENGINE_ORDER = {"auto": ("deep", "gtx"), "deep": ("deep",), "gtx": ("gtx",)}
+ENGINE_BLOCK_SECONDS = 120.0     # engine yang kena 429 dilewati selama ini
+GTX_URL = "https://translate.googleapis.com/translate_a/single"
+GTX_MAX_CHARS = 1500
+REQUEST_TIMEOUT = 20
+BROWSER_HEADERS = {
+    "User-Agent": ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                   "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"),
+    "Accept-Language": "en-US,en;q=0.9,id;q=0.8",
+}
+
+
+class _RequestsShim:
+    """Dipasang ke deep_translator agar request-nya memakai User-Agent browser
+    dan timeout (default-nya: UA 'python-requests' dan tanpa timeout)."""
+
+    def get(self, url, **kw):
+        kw.setdefault("headers", BROWSER_HEADERS)
+        kw.setdefault("timeout", REQUEST_TIMEOUT)
+        return requests.get(url, **kw)
+
+    def __getattr__(self, name):
+        return getattr(requests, name)
+
+
+try:
+    import deep_translator.google as _dt_google
+    _dt_google.requests = _RequestsShim()
+except Exception:  # versi deep_translator berbeda: lewati saja
+    pass
 
 # Regex PII (Nomor Telepon Indonesia & Alamat Email)
 PHONE_REGEX = re.compile(r'(?<!\d)(\+62|62|0)8[1-9][0-9]{6,10}(?!\d)')
@@ -233,7 +365,12 @@ class TextPreprocessor:
     def __init__(self, negation_words=None, domain_stopwords=None,
                  custom_stopwords=None, slang_dict=None,
                  skip_translate=None, out_dir=None,
-                 drop_location_from_final=True):
+                 drop_location_from_final=True, retry_passes=None, engine="auto"):
+        if engine not in ENGINES:
+            raise ValueError(f"Engine tidak dikenal: {engine}. Pilihan: {ENGINES}")
+        self.engine = engine
+        self._engine_blocked_until = {}
+        self.engine_used = {}
         factory_stem = StemmerFactory()
         self.stemmer = factory_stem.create_stemmer()
         self._stem_cache = {}
@@ -283,8 +420,12 @@ class TextPreprocessor:
         self._last_translate_ts = 0.0
         self._dirty_cache = False
         self._translator_disabled = False
-        self._consecutive_failures = 0
+        self._consecutive_failures = 0   # jumlah TEKS beruntun yang gagal total
+        self._circuit_trips = 0          # trip beruntun tanpa satu pun sukses
         self._success_since_save = 0
+        self._translators = {}           # GoogleTranslator per bahasa sumber
+        self.retry_passes = (TRANSLATE_RETRY_PASSES if retry_passes is None
+                             else max(0, int(retry_passes)))
 
         self.stats = {
             "success": 0, "cached": 0, "failed_rate_limit": 0,
@@ -443,85 +584,248 @@ class TextPreprocessor:
         if elapsed < TRANSLATE_MIN_INTERVAL:
             time.sleep(TRANSLATE_MIN_INTERVAL - elapsed)
 
+    def _get_translator(self, source):
+        """Satu GoogleTranslator per bahasa sumber (dipakai ulang antar request)."""
+        tr = self._translators.get(source)
+        if tr is None:
+            tr = GoogleTranslator(source=source, target='id')
+            self._translators[source] = tr
+        return tr
+
+    @staticmethod
+    def _split_text(text, limit=MAX_TRANSLATE_CHARS):
+        """Pecah teks panjang per kalimat (<= limit) agar tidak terpotong."""
+        if len(text) <= limit:
+            return [text]
+        chunks, cur = [], ''
+        for sent in re.split(r'(?<=[.!?\n])\s+', text):
+            while len(sent) > limit:
+                if cur:
+                    chunks.append(cur)
+                    cur = ''
+                chunks.append(sent[:limit])
+                sent = sent[limit:]
+            if not sent:
+                continue
+            if cur and len(cur) + 1 + len(sent) > limit:
+                chunks.append(cur)
+                cur = sent
+            else:
+                cur = f"{cur} {sent}" if cur else sent
+        if cur:
+            chunks.append(cur)
+        return chunks
+
+    @staticmethod
+    def _gtx_translate(chunk, source):
+        """Translasi lewat endpoint JSON translate.googleapis.com."""
+        r = requests.get(
+            GTX_URL,
+            params={"client": "gtx", "sl": source, "tl": "id", "dt": "t", "q": chunk},
+            headers=BROWSER_HEADERS, timeout=REQUEST_TIMEOUT,
+        )
+        if r.status_code == 429:
+            raise TooManyRequests()
+        if r.status_code != 200:
+            raise RequestError(f"HTTP {r.status_code} dari endpoint gtx")
+        try:
+            data = r.json()
+            return ''.join(p[0] for p in data[0] if p and p[0])
+        except Exception:
+            # biasanya halaman blokir/captcha, bukan JSON
+            raise TranslationNotFound(chunk)
+
+    def _engine_order(self):
+        names = ENGINE_ORDER[self.engine]
+        now = time.time()
+        free = [n for n in names if self._engine_blocked_until.get(n, 0) <= now]
+        return free or list(names)   # semua sedang diblokir -> coba semuanya lagi
+
+    def _translate_chunk(self, name, chunk, source):
+        if name == "deep":
+            out = self._get_translator(source).translate(chunk)
+        else:
+            out = self._gtx_translate(chunk, source)
+        if not isinstance(out, str) or not out.strip():
+            raise TranslationNotFound(chunk)
+        return out
+
+    def _translate_once(self, text, source):
+        """Satu kali translasi (semua potongan harus berhasil). Jika satu engine
+        gagal/diblokir, pindah ke engine berikutnya. Raise jika semuanya gagal."""
+        errors = []
+        for name in self._engine_order():
+            limit = MAX_TRANSLATE_CHARS if name == "deep" else GTX_MAX_CHARS
+            try:
+                parts = [self._translate_chunk(name, c, source)
+                         for c in self._split_text(text, limit)]
+            except TooManyRequests as e:
+                self._engine_blocked_until[name] = time.time() + ENGINE_BLOCK_SECONDS
+                errors.append(e)
+            except (RequestError, TranslationNotFound,
+                    requests.exceptions.RequestException) as e:
+                errors.append(e)
+            else:
+                self.engine_used[name] = self.engine_used.get(name, 0) + 1
+                return ' '.join(parts)
+        for e in errors:
+            if isinstance(e, TooManyRequests):
+                raise e
+        raise errors[-1]
+
+    @staticmethod
+    def _jitter(seconds):
+        return seconds * random.uniform(0.8, 1.2)
+
+    def _reset_circuit(self):
+        """Buka kembali translasi dalam kondisi half-open: 1 kegagalan -> trip lagi."""
+        self._translator_disabled = False
+        self._circuit_trips = 0
+        self._consecutive_failures = TRANSLATE_CIRCUIT_BREAKER_THRESHOLD - 1
+
+    def _on_text_failed(self):
+        """Dipanggil saat satu teks gagal total (semua retry habis)."""
+        self._consecutive_failures += 1
+        if self._consecutive_failures < TRANSLATE_CIRCUIT_BREAKER_THRESHOLD:
+            return
+        self._circuit_trips += 1
+        self.save_translate_cache(force=True)
+        if self._circuit_trips > TRANSLATE_CIRCUIT_MAX_TRIPS:
+            print(f"\n🛑 CIRCUIT BREAKER: {TRANSLATE_CIRCUIT_MAX_TRIPS} kali trip "
+                  f"beruntun. Translasi dihentikan untuk sesi ini.",
+                  file=sys.stderr, flush=True)
+            self._translator_disabled = True
+            return
+        cooldown = min(
+            TRANSLATE_CIRCUIT_COOLDOWN * (2 ** (self._circuit_trips - 1)),
+            TRANSLATE_CIRCUIT_COOLDOWN_MAX,
+        )
+        print(f"\n🛑 CIRCUIT BREAKER (trip {self._circuit_trips}/"
+              f"{TRANSLATE_CIRCUIT_MAX_TRIPS}): {TRANSLATE_CIRCUIT_BREAKER_THRESHOLD} "
+              f"teks beruntun gagal. Istirahat {cooldown:.0f}s lalu coba lagi...",
+              file=sys.stderr, flush=True)
+        time.sleep(cooldown)
+        self._consecutive_failures = TRANSLATE_CIRCUIT_BREAKER_THRESHOLD - 1
+
     def translate_if_needed(self, text, lang):
+        """Terjemahkan satu teks EN/MS -> ID. Return (teks, status)."""
         if self.skip_translate:
             return text, "not_needed"
         if lang not in TRANSLATE_LANGS:
-            self.stats["not_needed"] += 1
             return text, "not_needed"
         text = str(text)
         if not text.strip():
             return text, "not_needed"
-        if self._translator_disabled:
-            self.stats["skipped_circuit_open"] += 1
-            return text, "skipped_circuit_open"
 
         key = self._cache_key(text)
         if key in self._translate_cache:
-            self.stats["cached"] += 1
             return self._translate_cache[key], "cached"
+        if self._translator_disabled:
+            return text, "skipped_circuit_open"
 
         self._throttle()
-        result = text
-        success = False
-        failure_type = None
-
-        to_translate = text
-        if len(text) > MAX_TRANSLATE_CHARS:
-            print(f"⚠️  Teks panjang dipotong ({len(text)} → {MAX_TRANSLATE_CHARS}): "
-                  f"{text[:50]}...", file=sys.stderr, flush=True)
-            to_translate = text[:MAX_TRANSLATE_CHARS]
-
+        kind = None
         for attempt in range(TRANSLATE_MAX_RETRIES + 1):
             try:
-                translator = GoogleTranslator(source='auto', target='id')
-                out = translator.translate(to_translate)
-                if isinstance(out, str) and out.strip():
-                    result = out
-                    success = True
-                break
+                result = self._translate_once(text, lang)
             except TooManyRequests:
-                self._consecutive_failures += 1
-                failure_type = "rate_limit"
-                if self._consecutive_failures >= TRANSLATE_CIRCUIT_BREAKER_THRESHOLD:
-                    print(f"\n🛑 CIRCUIT BREAKER: {self._consecutive_failures} "
-                          f"TooManyRequests beruntun. Translasi DIMATIKAN.",
-                          file=sys.stderr, flush=True)
-                    self.save_translate_cache(force=True)
-                    self._translator_disabled = True
-                    self.stats["failed_rate_limit"] += 1
-                    return text, "failed_rate_limit"
-                wait = min(TRANSLATE_RATE_LIMIT_COOLDOWN * (attempt + 1), 60)
-                print(f"⚠️  TooManyRequests ({attempt+1}). Tunggu {wait:.0f}s...",
-                      file=sys.stderr, flush=True)
-                time.sleep(wait)
-            except (RequestError, TranslationNotFound) as e:
-                failure_type = "other"
-                time.sleep(TRANSLATE_BACKOFF_BASE ** attempt)
-                print(f"⚠️  Translasi error ({type(e).__name__}). Retry...",
-                      file=sys.stderr, flush=True)
+                kind = "rate_limit"
+                wait = min(TRANSLATE_RATE_LIMIT_COOLDOWN * (2 ** attempt),
+                           TRANSLATE_BACKOFF_MAX)
+            except (RequestError, TranslationNotFound,
+                    requests.exceptions.RequestException) as e:
+                # Termasuk TranslationNotFound: Google sering membalas halaman
+                # blokir (HTTP 200) yang tidak berisi hasil -> anggap sementara.
+                kind = "other"
+                wait = min(TRANSLATE_BACKOFF_BASE ** (attempt + 1), TRANSLATE_BACKOFF_MAX)
+                last_err = type(e).__name__
             except Exception as e:
-                failure_type = "other"
+                # Error tak terduga (bug / input tidak valid): tidak di-retry
+                # dan tidak dihitung ke circuit breaker.
                 print(f"⚠️  Translasi gagal ({type(e).__name__}: {e}).",
                       file=sys.stderr, flush=True)
-                self.stats["failed_other"] += 1
+                self._last_translate_ts = time.time()
                 return text, "failed_other"
+            else:
+                self._last_translate_ts = time.time()
+                self._consecutive_failures = 0
+                self._circuit_trips = 0
+                self._translate_cache[key] = result
+                self._dirty_cache = True
+                self._success_since_save += 1
+                if self._success_since_save >= TRANSLATE_CACHE_SAVE_INTERVAL:
+                    self.save_translate_cache()
+                return result, "success"
 
-        self._last_translate_ts = time.time()
-        if success:
-            self._consecutive_failures = 0
-            self._translate_cache[key] = result
-            self._dirty_cache = True
-            self._success_since_save += 1
-            self.stats["success"] += 1
-            if self._success_since_save >= TRANSLATE_CACHE_SAVE_INTERVAL:
-                self.save_translate_cache()
-            return result, "success"
-        if failure_type == "rate_limit":
-            self.stats["failed_rate_limit"] += 1
-            return text, "failed_rate_limit"
-        self.stats["failed_other"] += 1
-        return text, "failed_other"
+            self._last_translate_ts = time.time()
+            if attempt < TRANSLATE_MAX_RETRIES:
+                wait = self._jitter(wait)
+                label = "TooManyRequests" if kind == "rate_limit" else last_err
+                print(f"⚠️  {label} (percobaan {attempt + 1}/"
+                      f"{TRANSLATE_MAX_RETRIES + 1}). Tunggu {wait:.0f}s...",
+                      file=sys.stderr, flush=True)
+                time.sleep(wait)
+
+        self._on_text_failed()
+        return text, ("failed_rate_limit" if kind == "rate_limit" else "failed_other")
+
+    def _tally(self, statuses):
+        for k in self.stats:
+            self.stats[k] = sum(1 for s in statuses if s == k)
+
+    def translate_batch(self, texts, langs):
+        """Terjemahkan banyak teks. Baris yang gagal dicoba lagi di putaran
+        berikutnya (setelah jeda). Return (list_teks, list_status)."""
+        n = len(texts)
+        out = list(texts)
+        status = ["not_needed"] * n
+        if self.skip_translate:
+            self._tally(status)
+            return out, status
+
+        pending = [i for i in range(n)
+                   if langs[i] in TRANSLATE_LANGS and str(texts[i]).strip()]
+        try:
+            for pass_no in range(self.retry_passes + 1):
+                if not pending:
+                    break
+                if pass_no > 0:
+                    heavy = any(status[i] in ("failed_rate_limit", "skipped_circuit_open")
+                                for i in pending)
+                    pause = TRANSLATE_PASS_COOLDOWN if heavy else 5.0
+                    print(f"\n🔁 Putaran ulang {pass_no}/{self.retry_passes}: "
+                          f"{len(pending)} ulasan belum berhasil. "
+                          f"Istirahat {pause:.0f}s...", file=sys.stderr, flush=True)
+                    time.sleep(pause)
+                    self._reset_circuit()
+
+                failed = []
+                ok = 0
+                for k, i in enumerate(pending, 1):
+                    res, st = self.translate_if_needed(texts[i], langs[i])
+                    out[i], status[i] = res, st
+                    if st in TRANSLATION_FAILED_STATUSES:
+                        failed.append(i)
+                    elif st in TRANSLATION_OK_STATUSES:
+                        ok += 1
+                    if k % 25 == 0:
+                        print(f"   · translasi {k}/{len(pending)} "
+                              f"(putaran {pass_no + 1}) | ✓{ok} ❌{len(failed)}",
+                              file=sys.stderr, flush=True)
+                pending = failed
+        finally:
+            self.save_translate_cache(force=True)
+            self._tally(status)
+
+        if self.engine_used:
+            print("   · engine terpakai: " + ", ".join(
+                f"{k}={v}" for k, v in sorted(self.engine_used.items())),
+                file=sys.stderr, flush=True)
+        if pending:
+            print(f"\n⚠️  {len(pending)} ulasan masih belum diterjemahkan. Jalankan "
+                  f"ulang nanti dengan:  python preprocessing.py --mode "
+                  f"{MODE_RETRANSLATE}", file=sys.stderr, flush=True)
+        return out, status
 
     # ------------------------------------------------------------------
     # Cleaning + PII Scrubbing
@@ -530,6 +834,9 @@ class TextPreprocessor:
         text = str(text).lower()
         # [PRIVACY] Hapus nomor HP & email utuh sebelum pembersihan simbol
         text = _strip_pii_for_nlp(text)
+        # Penanda sensor ([PHONE_REDACTED]/[EMAIL_REDACTED]) dari CSV hasil proses
+        # sebelumnya jangan sampai menjadi kata "phone"/"redacted" di teks NLP.
+        text = REDACTION_MARKER_REGEX.sub(' ', text)
 
         for pat in [
             r"lihat terjemahan\s*\([^)]*\)", r"lihat terjemahan\b",
@@ -582,6 +889,41 @@ class TextPreprocessor:
             )
         else:
             df.attrs['dropped_audit'] = pd.DataFrame()
+        return df
+
+    def apply_cleaning_steps(self, df, mask=None):
+        """Cleaning -> normalisasi slang -> stopword + stemming, dibaca dari
+        kolom 'translated_text'. Hasil ke 'semi_clean_text' & 'final_text'.
+        `mask` (boolean Series) membatasi baris yang diproses; None = semua."""
+        idx = df.index if mask is None else df.index[mask]
+        total = len(idx)
+        if total == 0:
+            print("ℹ️  Tidak ada baris yang perlu di-cleaning.",
+                  file=sys.stderr, flush=True)
+            return df
+
+        print(f"\n🧹 Cleaning teks & PII scrubbing ({total} baris)...",
+              file=sys.stderr, flush=True)
+        semi = df.loc[idx, 'translated_text'].fillna('').apply(self.clean_text)
+        print("✅ Cleaning selesai.", file=sys.stderr, flush=True)
+
+        print(f"🔄 Normalisasi slang ({total} baris)...", file=sys.stderr, flush=True)
+        semi = semi.apply(self.normalize_slang)
+        print("✅ Normalisasi slang selesai.", file=sys.stderr, flush=True)
+
+        print(f"🌱 Stemming & stopword removal ({total} baris)...",
+              file=sys.stderr, flush=True)
+        final_texts = []
+        for i, text in enumerate(semi, 1):
+            final_texts.append(self.remove_stopwords_and_stem(text))
+            if i % 250 == 0 or i == total:
+                print(f"   · stemming {i}/{total} baris "
+                      f"| cache kata: {len(self._stem_cache)}",
+                      file=sys.stderr, flush=True)
+        print("✅ Stemming selesai.", file=sys.stderr, flush=True)
+
+        df.loc[idx, 'semi_clean_text'] = semi.tolist()
+        df.loc[idx, 'final_text'] = final_texts
         return df
 
     @staticmethod
@@ -756,69 +1098,16 @@ class TextPreprocessor:
             print("\n🌐 Translasi dimatikan (SKIP_TRANSLATE=1).",
                   file=sys.stderr, flush=True)
 
-        translated, statuses = [], []
-        try:
-            for i, (txt, lang) in enumerate(zip(df['valid_text'], df['lang']), 1):
-                tr_text, tr_status = self.translate_if_needed(txt, lang)
-                translated.append(tr_text)
-                statuses.append(tr_status)
-                if i % 25 == 0:
-                    print(f"   · translasi {i}/{total} | "
-                          f"✓{self.stats['success']} 📦{self.stats['cached']} "
-                          f"⏸{self.stats['skipped_circuit_open']} "
-                          f"❌{self.stats['failed_rate_limit'] + self.stats['failed_other']}",
-                          file=sys.stderr, flush=True)
-                if self._translator_disabled:
-                    remaining = total - i
-                    if remaining > 0:
-                        for j in range(i, total):
-                            remaining_text = df['valid_text'].iloc[j]
-                            remaining_lang = df['lang'].iloc[j]
-                            if remaining_lang in TRANSLATE_LANGS:
-                                translated.append(remaining_text)
-                                statuses.append("skipped_circuit_open")
-                                self.stats["skipped_circuit_open"] += 1
-                            else:
-                                translated.append(remaining_text)
-                                statuses.append("not_needed")
-                                self.stats["not_needed"] += 1
-                    break
-        finally:
-            self.save_translate_cache(force=True)
-
+        translated, statuses = self.translate_batch(
+            df['valid_text'].tolist(), df['lang'].tolist()
+        )
         df['translated_text'] = translated
         df['translation_status'] = statuses
 
         # ============================================================
-        # 5. CLEANING (TERMASUK PII SCRUBBING UNTUK NLP)
+        # 5-7. CLEANING (+ PII SCRUBBING) -> NORMALISASI SLANG -> STEMMING
         # ============================================================
-        print(f"\n🧹 Cleaning teks & PII scrubbing ({total} baris)...", file=sys.stderr, flush=True)
-        df['semi_clean_text'] = df['translated_text'].apply(self.clean_text)
-        print("✅ Cleaning selesai.", file=sys.stderr, flush=True)
-
-        # ============================================================
-        # 6. NORMALISASI SLANG
-        # ============================================================
-        print(f"🔄 Normalisasi slang ({total} baris)...", file=sys.stderr, flush=True)
-        df['semi_clean_text'] = df['semi_clean_text'].apply(self.normalize_slang)
-        print("✅ Normalisasi slang selesai.", file=sys.stderr, flush=True)
-
-        # ============================================================
-        # 7. STEMMING
-        # ============================================================
-        print(f"🌱 Stemming & stopword removal ({total} baris)...",
-              file=sys.stderr, flush=True)
-        final_texts = []
-        for i, text in enumerate(df['semi_clean_text'], 1):
-            final_texts.append(self.remove_stopwords_and_stem(text))
-            if i % 250 == 0 or i == total:
-                print(
-                    f"   · stemming {i}/{total} baris "
-                    f"| cache kata: {len(self._stem_cache)}",
-                    file=sys.stderr, flush=True
-                )
-        df['final_text'] = final_texts
-        print("✅ Stemming selesai.", file=sys.stderr, flush=True)
+        df = self.apply_cleaning_steps(df)
 
         # ============================================================
         # 8. FILTER KOSONG SETELAH STEMMING
@@ -857,11 +1146,96 @@ class TextPreprocessor:
         df = df[ordered + rest]
         return self._finalize(df, sentiment_col, dedup_stats, dropped_frames)
 
+    # ------------------------------------------------------------------
+    # Resume dari tahap tertentu (memakai CSV hasil preprocessing sebelumnya)
+    # ------------------------------------------------------------------
+    def resume_dataframe(self, df, mode, text_col=TEXT_COL, sentiment_col=SENTIMENT_COL):
+        """
+        MODE_RETRANSLATE : terjemahkan hanya ulasan EN/MS yang belum berhasil
+                           diterjemahkan, lalu cleaning -> slang -> stemming
+                           HANYA untuk baris yang baru berhasil diterjemahkan.
+        MODE_CLEAN       : cleaning -> slang -> stemming untuk SEMUA ulasan
+                           (memakai 'translated_text' yang sudah ada).
+        """
+        required = {'translated_text'}
+        if mode == MODE_RETRANSLATE:
+            required |= {'lang', 'valid_text', 'translation_status'}
+        missing = sorted(required - set(df.columns))
+        if missing:
+            raise ValueError(
+                f"Kolom {missing} tidak ada di CSV. Mode '{mode}' membutuhkan CSV "
+                f"hasil preprocessing (jalankan mode '{MODE_FULL}' dulu)."
+            )
+        if mode == MODE_RETRANSLATE and self.skip_translate:
+            raise ValueError(f"Mode '{MODE_RETRANSLATE}' tidak bisa dipakai bersama "
+                             f"--no-translate / SKIP_TRANSLATE=1.")
+
+        df = df.copy().reset_index(drop=True)
+        if sentiment_col not in df.columns:
+            sentiment_col = None
+        dropped_frames = []
+        self.no_text_stats["total_awal"] = len(df)
+
+        if mode == MODE_RETRANSLATE:
+            need = (df['lang'].isin(TRANSLATE_LANGS)
+                    & ~df['translation_status'].isin(TRANSLATION_OK_STATUSES))
+            idx = df.index[need]
+            print(f"\n🔁 Mode {MODE_RETRANSLATE}: {len(idx)} dari {len(df)} ulasan "
+                  f"EN/MS belum berhasil diterjemahkan.", file=sys.stderr, flush=True)
+
+            newly_ok = pd.Series(False, index=df.index)
+            if len(idx):
+                fallback = df[text_col] if text_col in df.columns else ''
+                src = df.loc[idx, 'valid_text'].fillna(fallback).astype(str)
+                # penanda sensor PII dibuang agar tidak ikut diterjemahkan
+                src = src.apply(lambda s: REDACTION_MARKER_REGEX.sub(' ', s).strip())
+                translated, statuses = self.translate_batch(
+                    src.tolist(), df.loc[idx, 'lang'].tolist()
+                )
+                for i, tr, st in zip(idx, translated, statuses):
+                    if st == "not_needed":
+                        continue
+                    df.at[i, 'translated_text'] = tr
+                    df.at[i, 'translation_status'] = st
+                    if st in TRANSLATION_OK_STATUSES:
+                        newly_ok[i] = True
+            print(f"✅ {int(newly_ok.sum())} ulasan baru berhasil diterjemahkan.",
+                  file=sys.stderr, flush=True)
+            df = self.apply_cleaning_steps(df, mask=newly_ok)
+        else:
+            print(f"\n🔁 Mode {MODE_CLEAN}: cleaning -> slang -> stemming untuk "
+                  f"semua {len(df)} ulasan.", file=sys.stderr, flush=True)
+            df = self.apply_cleaning_steps(df)
+
+        if 'final_text' not in df.columns:
+            df['final_text'] = ''
+        mask_empty = df['final_text'].fillna('').astype(str).str.strip() == ''
+        n_empty = int(mask_empty.sum())
+        if n_empty:
+            dropped = df[mask_empty].copy()
+            dropped['_drop_reason'] = 'empty_after_stemming'
+            dropped_frames.append(dropped)
+            print(f"🗑  {n_empty} baris kosong dibuang setelah stemming.",
+                  file=sys.stderr, flush=True)
+        self.no_text_stats["removed_empty_final"] = n_empty
+        df = df[~mask_empty].reset_index(drop=True)
+        self.no_text_stats["kept"] = len(df)
+
+        for col in (text_col, "valid_text", "translated_text"):
+            if col in df.columns:
+                df[col] = df[col].apply(_redact_pii)
+        df = df[[c for c in df.columns if not c.startswith('_')]]
+        return self._finalize(
+            df, sentiment_col,
+            {"before": len(df), "after": len(df), "removed": 0, "subset": []},
+            dropped_frames,
+        )
+
 
 # =============================================================================
 # Entry point
 # =============================================================================
-def _save_dropped_audit(df_processed, out_dir, text_col=TEXT_COL):
+def _save_dropped_audit(df_processed, out_dir, text_col=TEXT_COL, append=False):
     if not SAVE_DROPPED_AUDIT:
         return
     dropped_audit = df_processed.attrs.get('dropped_audit')
@@ -894,6 +1268,14 @@ def _save_dropped_audit(df_processed, out_dir, text_col=TEXT_COL):
     audit_export = audit_export.drop(columns=internal_cols, errors='ignore')
 
     audit_path = os.path.join(out_dir, AUDIT_DROPPED_FILENAME)
+    if append and os.path.isfile(audit_path):
+        try:
+            audit_export = pd.concat(
+                [pd.read_csv(audit_path), audit_export], ignore_index=True, sort=False
+            )
+        except Exception as e:
+            print(f"⚠️  Audit lama tidak terbaca, ditimpa: {e}",
+                  file=sys.stderr, flush=True)
     try:
         audit_export.to_csv(audit_path, index=False, encoding="utf-8-sig")
         print(f"📋 Audit baris dibuang: {audit_path} ({len(audit_export)} baris)",
@@ -906,10 +1288,89 @@ def _save_dropped_audit(df_processed, out_dir, text_col=TEXT_COL):
         print(f"⚠️  Gagal simpan audit: {e}", file=sys.stderr, flush=True)
 
 
+def _print_translate_stats(tstats):
+    if not tstats:
+        return
+    print("=" * 60, file=sys.stderr, flush=True)
+    print("📊 TRANSLATE STATS", file=sys.stderr, flush=True)
+    print("=" * 60, file=sys.stderr, flush=True)
+    for key in ("success", "cached", "not_needed",
+                "failed_rate_limit", "failed_other", "skipped_circuit_open"):
+        print(f"  {TRANSLATION_STATUSES.get(key, key):30s}: {tstats.get(key, 0)}",
+              file=sys.stderr, flush=True)
+    print("=" * 60 + "\n", file=sys.stderr, flush=True)
+
+
+def _run_resume_job(mode, raw_path, out_dir, text_col, sentiment_col,
+                    skip_translate, drop_location_from_final, retry_passes,
+                    engine="auto"):
+    """Lanjutkan preprocessing dari CSV hasil proses sebelumnya."""
+    out_path = os.path.join(out_dir, OUTPUT_FILENAME)
+    src_path = raw_path or out_path
+    if not os.path.isfile(src_path):
+        return False, (f"CSV hasil preprocessing tidak ditemukan: {src_path}\n"
+                       f"Mode '{mode}' butuh hasil preprocessing sebelumnya. "
+                       f"Jalankan dulu mode '{MODE_FULL}'.")
+    try:
+        df_in = pd.read_csv(src_path)
+    except Exception as e:
+        return False, f"Gagal membaca: {e}"
+    if df_in.empty:
+        return False, "CSV hasil preprocessing kosong."
+
+    print(f"\n📂 Input (mode {mode}): {src_path} ({len(df_in)} baris)",
+          file=sys.stderr, flush=True)
+    try:
+        pre = TextPreprocessor(
+            skip_translate=skip_translate, out_dir=out_dir,
+            drop_location_from_final=drop_location_from_final,
+            retry_passes=retry_passes, engine=engine,
+        )
+        df_out = pre.resume_dataframe(df_in, mode, text_col=text_col,
+                                      sentiment_col=sentiment_col)
+    except KeyboardInterrupt:
+        print("\n⚠️  Dihentikan (Ctrl+C). File output tidak diubah.",
+              file=sys.stderr, flush=True)
+        return False, "Dihentikan oleh pengguna."
+    except Exception as e:
+        import traceback; traceback.print_exc()
+        return False, f"Preprocessing gagal: {e}"
+
+    os.makedirs(out_dir, exist_ok=True)
+    _save_dropped_audit(df_out, out_dir, text_col=text_col, append=True)
+    if df_out.empty:
+        return False, "Tidak ada ulasan tersisa; file output tidak diubah."
+
+    if os.path.isfile(out_path):
+        shutil.copy2(out_path, out_path + ".bak")
+    df_out.to_csv(out_path, index=False, encoding="utf-8-sig")
+
+    _print_translate_stats(df_out.attrs.get("translate_stats", {}))
+    still = 0
+    if {'lang', 'translation_status'} <= set(df_out.columns):
+        still = int((df_out['lang'].isin(TRANSLATE_LANGS)
+                     & ~df_out['translation_status'].isin(TRANSLATION_OK_STATUSES)).sum())
+    note = (f" Masih ada {still} ulasan EN/MS yang belum diterjemahkan "
+            f"(jalankan lagi --mode {MODE_RETRANSLATE})." if still else "")
+    return True, (f"Mode '{mode}' selesai! {len(df_out)} ulasan tersimpan di "
+                  f"{out_path} (cadangan: {out_path}.bak).{note}")
+
+
 def run_preprocessing_job(raw_path=None, out_dir=OUTPUT_DIR,
                           text_col=TEXT_COL, sentiment_col=SENTIMENT_COL,
                           skip_translate=None,
-                          drop_location_from_final=True):
+                          drop_location_from_final=True,
+                          mode=MODE_FULL, retry_passes=None, engine="auto"):
+    mode = (mode or MODE_FULL).lower()
+    if mode not in MODES:
+        return False, f"Mode tidak dikenal: '{mode}'. Pilihan: {', '.join(MODES)}."
+    if engine not in ENGINES:
+        return False, f"Engine tidak dikenal: '{engine}'. Pilihan: {', '.join(ENGINES)}."
+    if mode != MODE_FULL:
+        return _run_resume_job(mode, raw_path, out_dir, text_col, sentiment_col,
+                               skip_translate, drop_location_from_final, retry_passes,
+                               engine)
+
     out_path = os.path.join(out_dir, OUTPUT_FILENAME)
 
     resolved = _resolve_input_path(raw_path)
@@ -937,6 +1398,7 @@ def run_preprocessing_job(raw_path=None, out_dir=OUTPUT_DIR,
             skip_translate=skip_translate,
             out_dir=out_dir,
             drop_location_from_final=drop_location_from_final,
+            retry_passes=retry_passes, engine=engine,
         )
         df_processed = pre.process_dataframe(
             df_raw, text_col=text_col, sentiment_col=sentiment_col
@@ -965,16 +1427,7 @@ def run_preprocessing_job(raw_path=None, out_dir=OUTPUT_DIR,
             print(f"  {label}: {cnt}", file=sys.stderr, flush=True)
         print("", file=sys.stderr, flush=True)
 
-    tstats = df_processed.attrs.get("translate_stats", {})
-    if tstats:
-        print("=" * 60, file=sys.stderr, flush=True)
-        print("📊 TRANSLATE STATS", file=sys.stderr, flush=True)
-        print("=" * 60, file=sys.stderr, flush=True)
-        for key in ("success", "cached", "not_needed",
-                    "failed_rate_limit", "failed_other", "skipped_circuit_open"):
-            print(f"  {TRANSLATION_STATUSES.get(key, key):30s}: {tstats.get(key, 0)}",
-                  file=sys.stderr, flush=True)
-        print("=" * 60 + "\n", file=sys.stderr, flush=True)
+    _print_translate_stats(df_processed.attrs.get("translate_stats", {}))
 
     used_sentiment = df_processed.attrs.get('sentiment_col')
     note = (f" Kolom sentimen '{used_sentiment}' ikut disimpan."
@@ -982,6 +1435,41 @@ def run_preprocessing_job(raw_path=None, out_dir=OUTPUT_DIR,
             else " Kolom sentimen tidak ditemukan.")
     return True, (f"Preprocessing selesai! {len(df_processed)} dari {len(df_raw)} "
                   f"ulasan bersih tersimpan di {out_path}. {note}")
+
+
+def _run_translate_diagnostics():
+    """Cek engine mana yang bisa dipakai dari jaringan ini (1 request per tes)."""
+    sample = "Good service, clean toilet and cheap ticket"
+    print(f"Sampel: {sample!r}\n")
+
+    print("[1] Request mentah (lihat status HTTP dari Google)")
+    for label, url, params in (
+        ("translate.google.com/m ", "https://translate.google.com/m",
+         {"sl": "en", "tl": "id", "q": sample}),
+        ("translate.googleapis.com", GTX_URL,
+         {"client": "gtx", "sl": "en", "tl": "id", "dt": "t", "q": sample}),
+    ):
+        try:
+            r = requests.get(url, params=params, headers=BROWSER_HEADERS,
+                             timeout=REQUEST_TIMEOUT)
+            snippet = re.sub(r'\s+', ' ', r.text[:120])
+            print(f"  {label}: HTTP {r.status_code} | {snippet}")
+        except Exception as e:
+            print(f"  {label}: {type(e).__name__}: {e}")
+
+    print("\n[2] Lewat kode preprocessing")
+    for engine in ("deep", "gtx"):
+        pre = TextPreprocessor.__new__(TextPreprocessor)
+        pre.engine, pre._engine_blocked_until, pre.engine_used = engine, {}, {}
+        pre._translators = {}
+        try:
+            out = pre._translate_once(sample, "en")
+            print(f"  engine {engine:4s}: OK -> {out!r}")
+        except Exception as e:
+            print(f"  engine {engine:4s}: GAGAL ({type(e).__name__})")
+    print("\nJika semua 'HTTP 429' / GAGAL: jaringan/IP ini sedang dibatasi Google. "
+          "Coba jaringan lain atau tunggu lebih lama.")
+    return 0
 
 
 def _run_detection_tests():
@@ -1060,6 +1548,24 @@ def main(argv=None):
     parser.add_argument("-o", "--output-dir", default=None)
     parser.add_argument("--text-col", default=None)
     parser.add_argument("--sentiment-col", default=None)
+    parser.add_argument("--mode", choices=MODES, default=MODE_FULL,
+                        help=f"Mulai dari tahap mana. '{MODE_FULL}' (default): dari awal. "
+                             f"'{MODE_RETRANSLATE}': terjemahkan ulang hanya ulasan EN/MS "
+                             f"yang belum berhasil, lalu cleaning->slang->stemming untuk "
+                             f"baris tersebut saja. '{MODE_CLEAN}': cleaning->slang->stemming "
+                             f"untuk semua ulasan. Dua mode terakhir membaca CSV hasil "
+                             f"preprocessing sebelumnya (default: file output; bisa diganti "
+                             f"lewat -i) dan menyimpan cadangan .bak.")
+    parser.add_argument("--retry-passes", type=int, default=None,
+                        help=f"Berapa kali baris yang gagal diterjemahkan dicoba ulang "
+                             f"setelah satu putaran penuh (default {TRANSLATE_RETRY_PASSES}).")
+    parser.add_argument("--engine", choices=ENGINES, default="auto",
+                        help="Engine translasi: 'deep' (deep_translator), 'gtx' (endpoint "
+                             "JSON Google), atau 'auto' (default): coba satu lalu pindah ke "
+                             "yang lain jika kena rate limit.")
+    parser.add_argument("--test-translate", action="store_true",
+                        help="Diagnosis: cek engine translasi mana yang bisa dipakai dari "
+                             "jaringan ini, lalu keluar.")
     parser.add_argument("--no-translate", action="store_true")
     parser.add_argument("--clear-cache", action="store_true")
     parser.add_argument("--keep-location-in-final", action="store_true",
@@ -1071,6 +1577,8 @@ def main(argv=None):
 
     if args.test_detection:
         return _run_detection_tests()
+    if args.test_translate:
+        return _run_translate_diagnostics()
 
     if args.clear_cache:
         cache_path = os.path.join(args.output_dir or OUTPUT_DIR, ".translate_cache.json")
@@ -1085,6 +1593,9 @@ def main(argv=None):
         "sentiment_col": args.sentiment_col,
         "skip_translate": True if args.no_translate else None,
         "drop_location_from_final": (not args.keep_location_in_final),
+        "mode": args.mode,
+        "retry_passes": args.retry_passes,
+        "engine": args.engine,
     }
     ok, message = run_preprocessing_job(
         **{k: v for k, v in overrides.items() if v is not None}
