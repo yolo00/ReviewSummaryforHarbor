@@ -22,6 +22,14 @@ from selenium.common.exceptions import (
     WebDriverException,
 )
 
+try:  # pencatatan riwayat eksekusi (modules/run_logger.py), opsional
+    from modules.run_logger import RunLog
+except ImportError:
+    try:
+        from run_logger import RunLog
+    except ImportError:
+        RunLog = None
+
 class FatalScrapeError(Exception):
     pass
 
@@ -540,7 +548,25 @@ def save_batch(data_batch, retries=3):
     raise FatalScrapeError(f"Gagal simpan CSV setelah {retries}x: {last_error}")
 
 # ============ MAIN SCRAPER ============
-def run_scraper(update_status_callback):
+def run_scraper(update_status_callback, log_run=True):
+    """Jalankan scraping lalu catat hasilnya ke data/run_log.csv (lihat
+    run_logger.py). Set log_run=False atau env RUN_LOG_DISABLE=1 untuk
+    mematikan pencatatan (mis. untuk eksekusi terjadwal)."""
+    info = {}
+    logger = RunLog("scraping", "scraper run_scraper") if (RunLog and log_run) else None
+    try:
+        ok, msg = _run_scraper(update_status_callback, info)
+    except BaseException as e:
+        if logger:
+            logger.finish("dihentikan" if isinstance(e, KeyboardInterrupt) else "gagal",
+                          info, f"{type(e).__name__}: {e}")
+        raise
+    if logger:
+        logger.finish("berhasil" if ok else "gagal", info, msg)
+    return ok, msg
+
+def _run_scraper(update_status_callback, info=None):
+    info = {} if info is None else info
     driver = None
     scraped_at_str = datetime.now().strftime(SCRAPED_AT_FORMAT)
     scraped_at_dt = datetime.strptime(scraped_at_str, SCRAPED_AT_FORMAT)
@@ -552,7 +578,11 @@ def run_scraper(update_status_callback):
         "new": 0, "duplicate": 0, "with_photos": 0,
         "failed_targets": [], "max_scroll_reached": [],
         "extraction_errors": 0, "tanpa_teks": 0,
+        "new_per_pelabuhan": {},
     }
+    # dipakai run_scraper() untuk log; ikut terisi walau proses berhenti di tengah
+    info["output"] = CSV_PATH
+    info["stats"] = stats
 
     def lapor(pesan):
         try:
@@ -911,6 +941,8 @@ def run_scraper(update_status_callback):
                                     else:
                                         new_data_found = True
                                         stats["new"] += 1
+                                        stats["new_per_pelabuhan"][target["nama"]] = (
+                                            stats["new_per_pelabuhan"].get(target["nama"], 0) + 1)
                                         if punya_media:
                                             stats["with_photos"] += 1
 

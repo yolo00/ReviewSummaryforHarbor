@@ -16,6 +16,14 @@ from deep_translator import GoogleTranslator
 from deep_translator.exceptions import TooManyRequests, RequestError, TranslationNotFound
 from langdetect import detect, DetectorFactory
 
+try:  # pencatatan riwayat eksekusi (modules/run_logger.py), opsional
+    from run_logger import RunLog
+except ImportError:
+    try:
+        from .run_logger import RunLog
+    except ImportError:
+        RunLog = None
+
 DetectorFactory.seed = 0
 
 # =============================================================================
@@ -1328,8 +1336,9 @@ def _print_translate_stats(tstats):
 
 def _run_resume_job(mode, raw_path, out_dir, text_col, sentiment_col,
                     skip_translate, drop_location_from_final, retry_passes,
-                    engine="auto"):
+                    engine="auto", info=None):
     """Lanjutkan preprocessing dari CSV hasil proses sebelumnya."""
+    info = {} if info is None else info
     out_path = os.path.join(out_dir, OUTPUT_FILENAME)
     src_path = raw_path or out_path
     if not os.path.isfile(src_path):
@@ -1356,11 +1365,18 @@ def _run_resume_job(mode, raw_path, out_dir, text_col, sentiment_col,
     except KeyboardInterrupt:
         print("\n⚠️  Dihentikan (Ctrl+C). File output tidak diubah.",
               file=sys.stderr, flush=True)
+        info["dihentikan"] = True
         return False, "Dihentikan oleh pengguna."
     except Exception as e:
         import traceback; traceback.print_exc()
         return False, f"Preprocessing gagal: {e}"
 
+    info.update({
+        "mode": mode, "input": src_path, "output": out_path,
+        "baris_masuk": len(df_in), "baris_keluar": len(df_out),
+        "translate": {k: v for k, v in pre.stats.items() if v},
+        "engine_terpakai": dict(pre.engine_used),
+    })
     os.makedirs(out_dir, exist_ok=True)
     _save_dropped_audit(df_out, out_dir, text_col=text_col, append=True)
     if df_out.empty:
@@ -1375,17 +1391,20 @@ def _run_resume_job(mode, raw_path, out_dir, text_col, sentiment_col,
     if {'lang', 'translation_status'} <= set(df_out.columns):
         still = int((df_out['lang'].isin(TRANSLATE_LANGS)
                      & ~df_out['translation_status'].isin(TRANSLATION_OK_STATUSES)).sum())
+    info["belum_diterjemahkan"] = still
     note = (f" Masih ada {still} ulasan EN/MS yang belum diterjemahkan "
             f"(jalankan lagi --mode {MODE_RETRANSLATE})." if still else "")
     return True, (f"Mode '{mode}' selesai! {len(df_out)} ulasan tersimpan di "
                   f"{out_path} (cadangan: {out_path}.bak).{note}")
 
 
-def run_preprocessing_job(raw_path=None, out_dir=OUTPUT_DIR,
-                          text_col=TEXT_COL, sentiment_col=SENTIMENT_COL,
-                          skip_translate=None,
-                          drop_location_from_final=True,
-                          mode=MODE_FULL, retry_passes=None, engine="auto"):
+def _run_preprocessing_job(raw_path=None, out_dir=OUTPUT_DIR,
+                           text_col=TEXT_COL, sentiment_col=SENTIMENT_COL,
+                           skip_translate=None,
+                           drop_location_from_final=True,
+                           mode=MODE_FULL, retry_passes=None, engine="auto",
+                           info=None):
+    info = {} if info is None else info
     mode = (mode or MODE_FULL).lower()
     if mode not in MODES:
         return False, f"Mode tidak dikenal: '{mode}'. Pilihan: {', '.join(MODES)}."
@@ -1394,7 +1413,7 @@ def run_preprocessing_job(raw_path=None, out_dir=OUTPUT_DIR,
     if mode != MODE_FULL:
         return _run_resume_job(mode, raw_path, out_dir, text_col, sentiment_col,
                                skip_translate, drop_location_from_final, retry_passes,
-                               engine)
+                               engine, info)
 
     out_path = os.path.join(out_dir, OUTPUT_FILENAME)
 
@@ -1430,11 +1449,20 @@ def run_preprocessing_job(raw_path=None, out_dir=OUTPUT_DIR,
         )
     except KeyboardInterrupt:
         print("\n⚠️  Dihentikan (Ctrl+C).", file=sys.stderr, flush=True)
+        info["dihentikan"] = True
         return False, "Dihentikan oleh pengguna."
     except Exception as e:
         import traceback; traceback.print_exc()
         return False, f"Preprocessing gagal: {e}"
 
+    info.update({
+        "mode": MODE_FULL, "input": resolved, "output": out_path,
+        "baris_masuk": len(df_raw), "baris_keluar": len(df_processed),
+        "dibuang": {k[len("removed_"):]: v for k, v in pre.no_text_stats.items()
+                    if k.startswith("removed_")},
+        "translate": {k: v for k, v in pre.stats.items() if v},
+        "engine_terpakai": dict(pre.engine_used),
+    })
     _print_audit_trail(df_processed.attrs.get("no_text_stats", {}))
     os.makedirs(out_dir, exist_ok=True)
     _save_dropped_audit(df_processed, out_dir, text_col=text_col)
@@ -1460,6 +1488,41 @@ def run_preprocessing_job(raw_path=None, out_dir=OUTPUT_DIR,
             else " Kolom sentimen tidak ditemukan.")
     return True, (f"Preprocessing selesai! {len(df_processed)} dari {len(df_raw)} "
                   f"ulasan bersih tersimpan di {out_path}. {note}")
+
+
+def run_preprocessing_job(raw_path=None, out_dir=OUTPUT_DIR,
+                          text_col=TEXT_COL, sentiment_col=SENTIMENT_COL,
+                          skip_translate=None,
+                          drop_location_from_final=True,
+                          mode=MODE_FULL, retry_passes=None, engine="auto",
+                          log_run=True):
+    """Jalankan preprocessing lalu catat hasilnya ke data/run_log.csv
+    (lihat run_logger.py). Set log_run=False atau env RUN_LOG_DISABLE=1
+    untuk mematikan pencatatan."""
+    info = {}
+    perintah = f"preprocessing --mode {(mode or MODE_FULL)} --engine {engine}"
+    if raw_path:
+        perintah += f" -i {raw_path}"
+    if skip_translate:
+        perintah += " --no-translate"
+    logger = RunLog("preprocessing", perintah) if (RunLog and log_run) else None
+    try:
+        ok, msg = _run_preprocessing_job(
+            raw_path=raw_path, out_dir=out_dir, text_col=text_col,
+            sentiment_col=sentiment_col, skip_translate=skip_translate,
+            drop_location_from_final=drop_location_from_final, mode=mode,
+            retry_passes=retry_passes, engine=engine, info=info,
+        )
+    except BaseException as e:
+        if logger:
+            logger.finish("dihentikan" if isinstance(e, KeyboardInterrupt) else "gagal",
+                          info, f"{type(e).__name__}: {e}")
+        raise
+    if logger:
+        status = ("dihentikan" if info.get("dihentikan")
+                  else "berhasil" if ok else "gagal")
+        logger.finish(status, info, msg)
+    return ok, msg
 
 
 def _run_translate_diagnostics():

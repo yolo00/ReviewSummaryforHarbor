@@ -6,6 +6,7 @@ import os
 import joblib
 import pandas as pd
 from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics import accuracy_score, f1_score
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.svm import SVC
@@ -16,6 +17,14 @@ try:
 except ModuleNotFoundError:
     from check_terms import save_top_terms
     from model_report import save_evaluation
+
+try:  # pencatatan riwayat eksekusi (modules/run_logger.py), opsional
+    from modules.run_logger import RunLog
+except ImportError:
+    try:
+        from run_logger import RunLog
+    except ImportError:
+        RunLog = None
 
 # ---------------------------------------------------------------------------
 # KONFIGURASI
@@ -59,7 +68,26 @@ def _rating_to_sentiment(rating_value):
     return "NETRAL"
 
 
-def train_svm_model(data_path=None):
+def train_svm_model(data_path=None, log_run=True):
+    """Latih model lalu catat hasilnya (F1, accuracy, dst.) ke data/run_log.csv
+    (lihat run_logger.py). Set log_run=False atau env RUN_LOG_DISABLE=1 untuk
+    mematikan pencatatan (mis. untuk eksekusi terjadwal)."""
+    info = {}
+    logger = RunLog("training", "train_model2 train_svm_model") if (RunLog and log_run) else None
+    try:
+        ok, msg = _train_svm_model(data_path, info)
+    except BaseException as e:
+        if logger:
+            logger.finish("dihentikan" if isinstance(e, KeyboardInterrupt) else "gagal",
+                          info, f"{type(e).__name__}: {e}")
+        raise
+    if logger:
+        logger.finish("berhasil" if ok else "gagal", info, msg)
+    return ok, msg
+
+
+def _train_svm_model(data_path=None, info=None):
+    info = {} if info is None else info
     print("=" * 50)
     print("🚀 MEMULAI PELATIHAN MODEL SVM & TF-IDF 🚀")
     print("=" * 50)
@@ -81,6 +109,8 @@ def train_svm_model(data_path=None):
     df = pd.read_csv(data_path)
     df.columns = df.columns.astype(str).str.strip().str.lower()
 
+    info["data_path"] = data_path
+    info["n_total"] = int(len(df))
     print(f"📄 File: {data_path}")
     print(f"📄 Jumlah baris: {len(df)}")
     print(f"📄 Kolom: {list(df.columns)}")
@@ -226,6 +256,26 @@ def train_svm_model(data_path=None):
 
     y_pred = sentiment_pipeline.predict(X_test)
     labels_present = [l for l in LABELS if l in set(y)]
+
+    # ringkasan hasil untuk log eksekusi (run_log.csv)
+    info.update({
+        "label_source": label_source,
+        "n_after_dedup": int(len(df)),
+        "n_train": int(len(X_train)),
+        "n_test": int(len(X_test)),
+        "f1_macro": round(float(f1_score(y_test, y_pred, labels=labels_present,
+                                         average="macro", zero_division=0)), 4),
+        "f1_weighted": round(float(f1_score(y_test, y_pred, labels=labels_present,
+                                            average="weighted", zero_division=0)), 4),
+        "accuracy": round(float(accuracy_score(y_test, y_pred)), 4),
+        "f1_per_kelas": {
+            lab: round(float(v), 4) for lab, v in zip(
+                labels_present,
+                f1_score(y_test, y_pred, labels=labels_present,
+                         average=None, zero_division=0))
+        },
+        "model_path": MODEL_PATH,
+    })
 
     joblib.dump(sentiment_pipeline, MODEL_PATH)
     print(f"\n✅ Pipeline berhasil disimpan di: {MODEL_PATH}")
