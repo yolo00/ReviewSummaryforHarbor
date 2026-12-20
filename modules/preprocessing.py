@@ -31,6 +31,14 @@ DetectorFactory.seed = 0
 # =============================================================================
 NEGATION_WORDS = {'tidak', 'tak', 'bukan', 'belum', 'jangan', 'kurang', 'tanpa'}
 
+# Kata yang DILINDUNGI dari penghapusan stopword (huruf kecil, bentuk akhir setelah
+# normalisasi slang). Prioritas tertinggi: kata di sini tidak akan dibuang oleh
+# stopword Sastrawi, DOMAIN_STOPWORDS, CUSTOM_STOPWORDS, maupun
+# LOCATION_STOPWORDS_FOR_FINAL, walaupun ada di daftar-daftar itu. Bentuk hasil
+# stemming-nya ikut terlindungi (melindungi 'baik' juga melindungi 'terbaik',
+# 'membaik', dst. yang di-stem menjadi 'baik'). Kata tetap melewati stemming.
+PROTECTED_WORDS = {'baik'}
+
 # Kata generik & nama pelabuhan (Entity Masking untuk mencegah bias lokasi)
 DOMAIN_STOPWORDS = {
     'pelabuhan', 'ferry', 'terminal', 'batam', 'centre', 'center',
@@ -64,8 +72,7 @@ CUSTOM_STOPWORDS = {
 }
 
 SLANG_DICT = {
-    'lwt' : 'lewat',
-    'mo': 'mau',
+    'lwt' : 'lewat', 'mo': 'mau',
     'kemane': 'ke mana',
     'kaga': 'tidak',
     'numpang': 'menumpang',
@@ -398,7 +405,8 @@ class TextPreprocessor:
     def __init__(self, negation_words=None, domain_stopwords=None,
                  custom_stopwords=None, slang_dict=None,
                  skip_translate=None, out_dir=None,
-                 drop_location_from_final=True, retry_passes=None, engine="auto"):
+                 drop_location_from_final=True, retry_passes=None, engine="auto",
+                 protected_words=None):
         if engine not in ENGINES:
             raise ValueError(f"Engine tidak dikenal: {engine}. Pilihan: {ENGINES}")
         self.engine = engine
@@ -420,6 +428,9 @@ class TextPreprocessor:
         self.custom_stopwords = _norm_set(
             CUSTOM_STOPWORDS if custom_stopwords is None else custom_stopwords
         )
+        self.protected_words = _norm_set(
+            PROTECTED_WORDS if protected_words is None else protected_words
+        )
         self.drop_location_from_final = bool(drop_location_from_final)
         self.location_stopwords_for_final = (
             _norm_set(LOCATION_STOPWORDS_FOR_FINAL)
@@ -432,18 +443,20 @@ class TextPreprocessor:
         }
 
         self.all_stopwords = (
-            (self.base_stopwords | self.domain_stopwords) - self.negation_words
-        ) | self.custom_stopwords
+            ((self.base_stopwords | self.domain_stopwords) - self.negation_words)
+            | self.custom_stopwords
+        ) - self.protected_words
 
         stemmed_negation = {self._stem_word(w) for w in self.negation_words}
+        stemmed_protected = {self._stem_word(w) for w in self.protected_words} - {''}
         stemmed_domain = {self._stem_word(w) for w in self.domain_stopwords}
         stemmed_location = {self._stem_word(w) for w in self.location_stopwords_for_final}
-        self.stemmed_custom_stopwords = {
-            self._stem_word(w) for w in self.custom_stopwords
-        } - {''}
+        self.stemmed_custom_stopwords = (
+            {self._stem_word(w) for w in self.custom_stopwords} - {''}
+        ) - stemmed_protected
         self.stemmed_domain_stopwords = (
-            (stemmed_domain | stemmed_location) - stemmed_negation
-        ) - {''}
+            ((stemmed_domain | stemmed_location) - stemmed_negation) - {''}
+        ) - stemmed_protected
 
         self.skip_translate = SKIP_TRANSLATE if skip_translate is None else skip_translate
 

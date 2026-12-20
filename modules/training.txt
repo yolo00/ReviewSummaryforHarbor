@@ -194,3 +194,107 @@ POSITIF       14      58      358
     }
   }
 }
+
+
+{
+  "generated_at": "2026-12-17T19:18:42",
+  "labels": [
+    "NEGATIF",
+    "NETRAL",
+    "POSITIF"
+  ],
+  "n_test": 523,
+  "accuracy": 0.7457,
+  "macro_avg": {
+    "precision": 0.5767,
+    "recall": 0.6075,
+    "f1_score": 0.5891
+  },
+  "weighted_avg": {
+    "precision": 0.7738,
+    "recall": 0.7457,
+    "f1_score": 0.7577
+  },
+  "per_class": {
+    "NEGATIF": {
+      "precision": 0.625,
+      "recall": 0.7317,
+      "f1_score": 0.6742,
+      "support": 82
+    },
+    "NETRAL": {
+      "precision": 0.2105,
+      "recall": 0.2667,
+      "f1_score": 0.2353,
+      "support": 60
+    },
+    "POSITIF": {
+      "precision": 0.8946,
+      "recall": 0.8241,
+      "f1_score": 0.8579,
+      "support": 381
+    }
+  },
+  "confusion_matrix": {
+    "labels": [
+      "NEGATIF",
+      "NETRAL",
+      "POSITIF"
+    ],
+    "matrix": [
+      [
+        60,
+        10,
+        12
+      ],
+      [
+        19,
+        16,
+        25
+      ],
+      [
+        17,
+        50,
+        314
+      ]
+    ]
+  },
+  "n_after_dedup": 2613,
+  "data_path": "data\\processed\\review_processed(fix).csv",
+  "label_source": "rating",
+  "n_total": 3066,
+  "n_train_data": 2090,
+  "n_test_data": 523,
+  "label_distribution": {
+    "POSITIF": 1904,
+    "NEGATIF": 408,
+    "NETRAL": 301
+  },
+  "label_distribution_train": {
+    "POSITIF": 1523,
+    "NEGATIF": 326,
+    "NETRAL": 241
+  },
+  "label_distribution_test": {
+    "POSITIF": 381,
+    "NEGATIF": 82,
+    "NETRAL": 60
+  },
+  "config": {
+    "test_size": 0.2,
+    "random_state": 42,
+    "tfidf": {
+      "ngram_range": [
+        1,
+        2
+      ],
+      "max_features": 5000,
+      "sublinear_tf": true
+    },
+    "svm": {
+      "kernel": "linear",
+      "C": 1.0,
+      "class_weight": "balanced"
+    }
+  }
+}

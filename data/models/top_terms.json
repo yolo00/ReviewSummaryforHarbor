@@ -7,86 +7,86 @@
       "class_b": "NETRAL",
       "toward_a": [
         {
-          "term": "tidak",
-          "weight": 2.5486
-        },
-        {
           "term": "jam",
-          "weight": 1.7485
+          "weight": 2.4457
         },
         {
-          "term": "maling",
-          "weight": 1.7323
-        },
-        {
-          "term": "sempit",
-          "weight": 1.7024
-        },
-        {
-          "term": "buruk",
-          "weight": 1.6714
+          "term": "tidak",
+          "weight": 2.3404
         },
         {
           "term": "jorok",
-          "weight": 1.6626
+          "weight": 1.6159
         },
         {
-          "term": "kelola",
-          "weight": 1.6514
-        },
-        {
-          "term": "padahal",
-          "weight": 1.5552
+          "term": "maling",
+          "weight": 1.5512
         },
         {
           "term": "mahal",
-          "weight": 1.4561
+          "weight": 1.5346
         },
         {
-          "term": "keri",
-          "weight": 1.4315
+          "term": "kelola",
+          "weight": 1.4842
+        },
+        {
+          "term": "tolong",
+          "weight": 1.4688
+        },
+        {
+          "term": "buruk",
+          "weight": 1.4536
+        },
+        {
+          "term": "feri pekan",
+          "weight": 1.452
+        },
+        {
+          "term": "tumpang nyaman",
+          "weight": 1.3221
         }
       ],
       "toward_b": [
         {
           "term": "bersih",
-          "weight": -1.6953
-        },
-        {
-          "term": "nongsa",
-          "weight": -1.6818
-        },
-        {
-          "term": "bagus",
-          "weight": -1.6378
-        },
-        {
-          "term": "tidak pergi",
-          "weight": -1.4965
-        },
-        {
-          "term": "dpt",
-          "weight": -1.489
+          "weight": -1.6873
         },
         {
           "term": "feri",
-          "weight": -1.4827
+          "weight": -1.4529
+        },
+        {
+          "term": "tak nyaman",
+          "weight": -1.4068
         },
         {
           "term": "kurang ramah",
-          "weight": -1.3741
+          "weight": -1.3754
+        },
+        {
+          "term": "ventilasi",
+          "weight": -1.3586
         },
         {
           "term": "toko",
-          "weight": -1.3697
+          "weight": -1.3446
         },
         {
-          "term": "senyum",
-          "weight": -1.2573
+          "term": "parkir susah",
+          "weight": -1.2441
         },
         {
-          "term": "domestik tidak",
-          "weight": -1.2297
+          "term": "ramai pekan",
+          "weight": -1.2218
+        },
+        {
+          "term": "nyaman",
+          "weight": -1.2052
+        },
+        {
+          "term": "murah",
+          "weight": -1.1937
         }
       ]
     },
@@ -97,85 +97,85 @@
       "toward_a": [
         {
           "term": "tidak",
-          "weight": 3.7728
+          "weight": 3.2755
         },
         {
           "term": "buruk",
-          "weight": 2.4385
+          "weight": 2.0893
         },
         {
-          "term": "padahal",
-          "weight": 2.0964
+          "term": "kurang bagus",
+          "weight": 1.7828
         },
         {
-          "term": "barang",
-          "weight": 1.7393
+          "term": "kurang",
+          "weight": 1.6705
         },
         {
-          "term": "calo",
-          "weight": 1.7105
+          "term": "jam",
+          "weight": 1.6626
         },
         {
           "term": "dinda",
-          "weight": 1.6997
-        },
-        {
-          "term": "aktif",
-          "weight": 1.6997
+          "weight": 1.6616
         },
         {
           "term": "lambat",
-          "weight": 1.6996
+          "weight": 1.6614
         },
         {
-          "term": "maling",
-          "weight": 1.6551
+          "term": "calo",
+          "weight": 1.6612
         },
         {
-          "term": "jorok",
-          "weight": 1.6182
+          "term": "titip",
+          "weight": 1.6611
+        },
+        {
+          "term": "down",
+          "weight": 1.661
         }
       ],
       "toward_b": [
         {
           "term": "bersih",
-          "weight": -1.965
-        },
-        {
-          "term": "cepat",
-          "weight": -1.5527
+          "weight": -2.2385
         },
         {
           "term": "bagus",
-          "weight": -1.5219
+          "weight": -1.6408
+        },
+        {
+          "term": "cepat",
+          "weight": -1.4766
         },
         {
           "term": "sibuk",
-          "weight": -1.1612
+          "weight": -1.2989
         },
         {
-          "term": "sekarang",
-          "weight": -1.0096
+          "term": "tidak ramai",
+          "weight": -1.039
         },
         {
           "term": "nyaman",
-          "weight": -0.9724
+          "weight": -1.0082
         },
         {
-          "term": "lebih",
-          "weight": -0.9207
+          "term": "singapura",
+          "weight": -1.0078
         },
         {
-          "term": "suka",
-          "weight": -0.8928
+          "term": "salah",
+          "weight": -0.9605
         },
         {
-          "term": "cukup",
-          "weight": -0.8655
+          "term": "singapore",
+          "weight": -0.9272
         },
         {
-          "term": "luas",
-          "weight": -0.8554
+          "term": "aman",
+          "weight": -0.9174
         }
       ]
     },
@@ -185,86 +185,86 @@
       "class_b": "POSITIF",
       "toward_a": [
         {
-          "term": "lah",
-          "weight": 2.2075
+          "term": "pake",
+          "weight": 2.3263
         },
         {
-          "term": "utama",
-          "weight": 2.0781
+          "term": "salah rute",
+          "weight": 2.083
         },
         {
-          "term": "nongsa",
-          "weight": 1.9408
+          "term": "bingung",
+          "weight": 1.9271
         },
         {
-          "term": "dekat fasilitas",
-          "weight": 1.8465
+          "term": "bersih perhati",
+          "weight": 1.8795
         },
         {
           "term": "feri",
-          "weight": 1.8259
+          "weight": 1.8106
+        },
+        {
+          "term": "jadwal roro",
+          "weight": 1.7654
+        },
+        {
+          "term": "pandemi",
+          "weight": 1.7401
+        },
+        {
+          "term": "lambat",
+          "weight": 1.725
+        },
+        {
+          "term": "tidak",
+          "weight": 1.6643
         },
         {
           "term": "kurang ramah",
-          "weight": 1.8117
-        },
-        {
-          "term": "seberang tj",
-          "weight": 1.798
-        },
-        {
-          "term": "lubang",
-          "weight": 1.7537
-        },
-        {
-          "term": "pungli",
-          "weight": 1.7486
-        },
-        {
-          "term": "lebih besar",
-          "weight": 1.7474
+          "weight": 1.6632
         }
       ],
       "toward_b": [
         {
-          "term": "bersih",
-          "weight": -1.7027
-        },
-        {
           "term": "luas",
-          "weight": -1.5825
+          "weight": -1.5458
         },
         {
-          "term": "cepat",
-          "weight": -1.4739
+          "term": "bersih",
+          "weight": -1.5388
         },
         {
-          "term": "makin",
-          "weight": -1.0241
+          "term": "tidak ramai",
+          "weight": -1.3899
+        },
+        {
+          "term": "kunjung",
+          "weight": -0.9808
         },
         {
           "term": "jam",
-          "weight": -1.0142
+          "weight": -0.9411
+        },
+        {
+          "term": "pilih",
+          "weight": -0.9309
+        },
+        {
+          "term": "parkir kurang",
+          "weight": -0.9239
+        },
+        {
+          "term": "bandara",
+          "weight": -0.8912
         },
         {
           "term": "jadwal feri",
-          "weight": -0.9675
+          "weight": -0.8898
         },
         {
-          "term": "sekarang",
-          "weight": -0.9659
-        },
-        {
-          "term": "suasana",
-          "weight": -0.9594
-        },
-        {
-          "term": "bagus bersih",
-          "weight": -0.9521
-        },
-        {
-          "term": "uban",
-          "weight": -0.9458
+          "term": "cepat",
+          "weight": -0.8667
         }
       ]
     }

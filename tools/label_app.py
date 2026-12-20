@@ -10,6 +10,10 @@ Jalankan dari root repo:
 
 Input : data/processed/review_predicted(fix).csv (fallback: review_processed(fix).csv),
         yaitu CSV yang sama dengan yang dipakai app.py dan modules/predict.py.
+        Mode Berlanjut menampilkan teks asli (kolom review) dan, di bawahnya,
+        preview translated_text (+ lang & translation_status) lalu final_text
+        (hasil preprocessing), bila kolom-kolom itu ada. Urutan ini mengikuti
+        alur preprocessing: review -> translated_text -> final_text.
 Output: data/labeled/review_label.csv dengan kolom id, label, waktu.
         Setiap perubahan label langsung disimpan (ditulis atomik).
 
@@ -93,6 +97,10 @@ class Store:
             rows.append({
                 "id": base if n == 1 else f"{base}-{n}",
                 "review": review,
+                "translated_text": (rec.get("translated_text") or "").strip(),
+                "lang": (rec.get("lang") or "").strip(),
+                "translation_status": (rec.get("translation_status") or "").strip(),
+                "final_text": (rec.get("final_text") or "").strip(),
                 "rating": rating,
                 "pelabuhan": port,
                 "sentiment": (rec.get("sentiment") or "").strip().upper(),
@@ -195,7 +203,9 @@ class Store:
     def item(self, rid):
         r = self.rows[self.index[rid]]
         lab = self.labels.get(rid)
-        return {"id": rid, "review": r["review"], "rating": r["rating"],
+        return {"id": rid, "review": r["review"], "translated_text": r["translated_text"],
+                "lang": r["lang"], "translation_status": r["translation_status"],
+                "final_text": r["final_text"], "rating": r["rating"],
                 "label": lab["label"] if lab else None}
 
     def next_unlabeled(self):
@@ -341,6 +351,13 @@ main{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
 .stars{font-size:22px;letter-spacing:2px;color:var(--star)}
 .stars small{font-size:13px;letter-spacing:0;color:var(--muted);margin-left:8px}
 .text{margin:14px 0 20px;max-height:50vh;overflow:auto;white-space:pre-wrap;word-break:break-word;font-size:16px;line-height:1.65}
+.previews{display:grid;gap:10px;margin:-6px 0 20px}
+.preview{margin:0;padding:10px 12px;border:1px dashed var(--border);border-radius:10px;background:var(--bg)}
+.preview-h{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:4px}
+.preview-t{max-height:110px;overflow:auto;white-space:pre-wrap;word-break:break-word;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--muted)}
+.preview-t.none{font-style:italic}
+.preview-n{margin-top:6px;font-size:12px;color:var(--muted)}
+.preview-n.warn{color:var(--neu)}
 .actions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .lab{font:inherit;font-weight:600;padding:14px 8px;border-radius:10px;border:2px solid transparent;cursor:pointer}
 .lab kbd{display:block;font-size:11px;font-weight:500;opacity:.75;margin-top:2px}
@@ -398,6 +415,17 @@ td.lbl select.NEGATIF{background:var(--neg-bg);color:var(--neg)}
     <div class="card" id="card">
       <div class="stars" id="stars"></div>
       <div class="text" id="text"></div>
+      <div class="previews">
+        <div class="preview" id="trPreview">
+          <div class="preview-h">Preview translated_text (hasil terjemahan)</div>
+          <div class="preview-t" id="trText"></div>
+          <div class="preview-n" id="trNote"></div>
+        </div>
+        <div class="preview" id="preview">
+          <div class="preview-h">Preview final_text (hasil preprocessing)</div>
+          <div class="preview-t" id="previewText"></div>
+        </div>
+      </div>
       <div class="actions">
         <button class="lab POSITIF" data-label="POSITIF">Positif<kbd>tombol 1</kbd></button>
         <button class="lab NETRAL" data-label="NETRAL">Netral<kbd>tombol 2</kbd></button>
@@ -442,6 +470,15 @@ td.lbl select.NEGATIF{background:var(--neg-bg);color:var(--neg)}
 <script>
 const $ = s => document.querySelector(s);
 const NAMES = {POSITIF:'Positif', NETRAL:'Netral', NEGATIF:'Negatif'};
+// Arti translation_status (lihat modules/preprocessing.py). warn = teks TIDAK diterjemahkan.
+const TR_STATUS = {
+  success: ['Berhasil diterjemahkan', false],
+  cached: ['Terjemahan dari cache', false],
+  not_needed: ['Tidak perlu diterjemahkan', false],
+  failed_rate_limit: ['Gagal diterjemahkan (rate limit), teks tetap asli', true],
+  failed_other: ['Gagal diterjemahkan (error lain), teks tetap asli', true],
+  skipped_circuit_open: ['Terjemahan dilewati (circuit breaker aktif), teks tetap asli', true]
+};
 let mode = 'continue', current = null, busy = false;
 
 /* ---------- util ---------- */
@@ -501,6 +538,23 @@ function renderCurrent(d){
     s.appendChild(sm);
     $('#text').textContent = current.review;
     $('#text').scrollTop = 0;
+    const pv = $('#previewText'), ft = current.final_text || '';
+    pv.textContent = ft || '(final_text kosong)';
+    pv.classList.toggle('none', !ft);
+    pv.scrollTop = 0;
+    const tr = $('#trText'), tt = current.translated_text || '';
+    tr.textContent = tt || '(translated_text kosong)';
+    tr.classList.toggle('none', !tt);
+    tr.scrollTop = 0;
+    const st = current.translation_status, info = TR_STATUS[st];
+    const parts = [];
+    if(current.lang) parts.push('bahasa terdeteksi: ' + current.lang);
+    if(st) parts.push(info ? info[0] : st);
+    if(tt && tt === current.review) parts.push('isi sama persis dengan ulasan asli');
+    const note = $('#trNote');
+    note.textContent = parts.join(' \u00b7 ');
+    note.classList.toggle('warn', !!(info && info[1]));
+    note.classList.toggle('hidden', parts.length === 0);
     document.querySelectorAll('.lab').forEach(b => b.classList.toggle('current', b.dataset.label === current.label));
   }
   const canUndo = d.can_undo !== false;
