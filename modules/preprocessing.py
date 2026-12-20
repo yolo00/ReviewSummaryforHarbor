@@ -37,19 +37,26 @@ NEGATION_WORDS = {'tidak', 'tak', 'bukan', 'belum', 'jangan', 'kurang', 'tanpa'}
 # LOCATION_STOPWORDS_FOR_FINAL, walaupun ada di daftar-daftar itu. Bentuk hasil
 # stemming-nya ikut terlindungi (melindungi 'baik' juga melindungi 'terbaik',
 # 'membaik', dst. yang di-stem menjadi 'baik'). Kata tetap melewati stemming.
-PROTECTED_WORDS = {'baik'}
+PROTECTED_WORDS = {
+    'baik', 'bagus', 'buruk', 'jelek', 'mantap', 'keren', 'oke',
+    'ramah', 'kasar', 'sopan', 'nyaman', 'bersih', 'kotor', 'rapi', 'luas',
+    'macet', 'lancar', 'lambat', 'mahal', 'murah', 'aman', 'rusak', 'bau', 'panas',
+    'antre', 'tiket', 'imigrasi', 'paspor', 'visa', 'feri', 'fery', 'kapal',
+    'parkir', 'toilet', 'lift', 'eskalator', 'ac', 'suap', 'korupsi', 'tipu',
+}
 
 # Kata generik & nama pelabuhan (Entity Masking untuk mencegah bias lokasi)
 DOMAIN_STOPWORDS = {
     'pelabuhan', 'ferry', 'terminal', 'batam', 'centre', 'center',
     'sekupang', 'punggur', 'telaga', 'nongsapura',
-    'harbour', 'bay',
+    'harbour', 'bay', 'harbourfront', 'harbourbay', 'megamall', 'mega', 'mall',
 }
 
 # Nama lokasi tujuan hanya dihapus setelah stemming untuk final_text
 LOCATION_STOPWORDS_FOR_FINAL = {
     'kepri', 'karimun', 'dumai', 'balai', 'dabo', 'johor', 'nongsa',
-    'tanjungpinang', 'batam', 'bintang', 'pulau', 'kota', 'internasional', 'domestik'
+    'tanjungpinang', 'batam', 'bintang', 'pulau', 'kota', 'internasional', 'domestik',
+    'singapura', 'singapore', 'malaysia', 'indonesia', 'bintan', 'riau', 'stulang', 'bahru',
 }
 
 CUSTOM_STOPWORDS = {
@@ -57,10 +64,15 @@ CUSTOM_STOPWORDS = {
     'kalau', 'lalu', 'sama', 'guna', 'lewat', 'apa', 'cuma',
     'terlalu', 'saja', 'sudah', 'akan', 'ada', 'jadi', 'pun',
     'lah', 'kah', 'tah', 'nih', 'tuh', 'dong', 'deh', 'kok',
-    'sih', 'ya', 'yah', 'yo', 'wkwk', 'hehe', 'haha', 'hahaha'
-    
+    'sih', 'ya', 'yah', 'yo', 'wkwk', 'hehe', 'haha', 'hahaha',
     'eh','bang','neng','pak','bu','yah','tuh','noh','sih',
     'mampir','boleh','kasih','terus','perubahan','mungkin','tambah', 'ditambah',
+    'yg', 'utk', 'dgn', 'dg', 'dr', 'sdh', 'lg', 'jg', 'klo', 'tdk', 'gk', 'nggak',
+    'dll', 'rb', 'rp', 'the', 'in', 'to', 'of', 'for', 'and', 'is', 'a', 'an',
+    'saya', 'aku', 'kami', 'kita', 'kamu', 'anda', 'dia', 'mereka', 'nya',
+    'ini', 'itu', 'sini', 'situ', 'sana', 'di', 'ke', 'dari', 'yang', 'dan',
+    'atau', 'tapi', 'namun', 'karena', 'sebab', 'untuk', 'bagi', 'dengan',
+    'bisa', 'dapat', 'mau', 'ingin', 'harus', 'perlu', 'coba', 'mohon', 'tolong',
 
 
     # Kata kerja/kata benda umum yang sering muncul sebagai pengisi kalimat
@@ -69,6 +81,8 @@ CUSTOM_STOPWORDS = {
     'tahun', 'kesini', 'kesana', 'sekitar', 'bagian', 'sisi', 'arah',
     'tempat', 'lokasi', 'area', 'pintu', 'jalan', 'naik', 'turun',
     'pergi', 'pulang', 'sampai', 'tiba', 'tunggu', 'nunggu',
+    'kali', 'hari', 'jam', 'menit', 'waktu', 'bulan', 'minggu', 'pekan',
+    'alas', 'hal', 'cara', 'macam', 'jenis', 'bagus', 'milik', 'sedia',
 }
 
 SLANG_DICT = {
@@ -86,6 +100,7 @@ SLANG_DICT = {
     'nyebrang': 'seberang',
     'nyebrangin': 'seberangkan',
     'sebrang': 'seberang',
+    'penyebrangan': 'penyeberangan',
     'sebrangin': 'seberangkan',
     'disebrang': 'di seberang',
     'kesebrang': 'ke seberang',
@@ -136,6 +151,7 @@ SLANG_DICT = {
     'boking': 'booking',
     'imigrasi': 'imigrasi',
     'paspor': 'paspor',
+    'passport': 'paspor',
     'bawaan': 'barang',
     'brg': 'barang',
     'org': 'orang',
@@ -159,6 +175,28 @@ SLANG_DICT = {
     'ok': 'oke',
     'oke': 'oke',
     'tg': 'tanjung',
+    'yg': 'yang',
+    'utk': 'untuk',
+    'dgn': 'dengan',
+    'dg': 'dengan',
+    'dr': 'dari',
+    'sdh': 'sudah',
+    'udah': 'sudah',
+    'lg': 'lagi',
+    'jg': 'juga',
+    'klo': 'kalau',
+    'tdk': 'tidak',
+    'gk': 'tidak',
+    'nggak': 'tidak',
+    'pake': 'pakai',
+    'moga': 'semoga',
+    'fery': 'feri',
+    'supir': 'sopir',
+    'ngerti': 'mengerti',
+    'ngrti': 'mengerti',
+    'tau': 'tahu',
+    'liat': 'lihat',
+    'bilang': 'katakan',
 }
 
 ID_KEYWORDS = {
@@ -193,7 +231,7 @@ EN_KEYWORDS = {
     'clean', 'dirty', 'fast', 'slow', 'expensive', 'cheap', 'friendly',
     'rude', 'crowded', 'comfortable', 'convenient', 'quality', 'worth',
     'waste', 'sucks', 'awesome', 'love', 'hate', 'recommend', 'recommended',
-    'very', 'really', 'so', 'too', 'much', 'way',
+    'very', 'really', 'so', 'too', 'much', 'way', 'issue', 'problem',
     'weekend', 'weekday', 'busy', 'quiet', 'calm',
     'beautiful', 'antique', 'view', 'sunset', 'relax', 'picnic', 'suitable',
     'small', 'large', 'big', 'long', 'short', 'quick',
