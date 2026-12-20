@@ -1,40 +1,40 @@
 {
-  "generated_at": "2026-12-20T21:46:13",
+  "generated_at": "2026-12-20T22:28:36",
   "labels": [
     "NEGATIF",
     "NETRAL",
     "POSITIF"
   ],
-  "n_test": 493,
-  "accuracy": 0.7282,
+  "n_test": 482,
+  "accuracy": 0.7344,
   "macro_avg": {
-    "precision": 0.5704,
-    "recall": 0.5989,
-    "f1_score": 0.5816
+    "precision": 0.5886,
+    "recall": 0.6152,
+    "f1_score": 0.5993
   },
   "weighted_avg": {
-    "precision": 0.7586,
-    "recall": 0.7282,
-    "f1_score": 0.7412
+    "precision": 0.7598,
+    "recall": 0.7344,
+    "f1_score": 0.7454
   },
   "per_class": {
     "NEGATIF": {
-      "precision": 0.6344,
-      "recall": 0.7284,
-      "f1_score": 0.6782,
-      "support": 81
+      "precision": 0.6364,
+      "recall": 0.7,
+      "f1_score": 0.6667,
+      "support": 80
     },
     "NETRAL": {
-      "precision": 0.2027,
-      "recall": 0.2679,
-      "f1_score": 0.2308,
+      "precision": 0.2603,
+      "recall": 0.3393,
+      "f1_score": 0.2946,
       "support": 56
     },
     "POSITIF": {
-      "precision": 0.8742,
-      "recall": 0.8006,
-      "f1_score": 0.8358,
-      "support": 356
+      "precision": 0.8692,
+      "recall": 0.8064,
+      "f1_score": 0.8366,
+      "support": 346
     }
   },
   "confusion_matrix": {
@@ -45,41 +45,41 @@
     ],
     "matrix": [
       [
-        59,
+        56,
+        11,
+        13
+      ],
+      [
         8,
-        14
+        19,
+        29
       ],
       [
-        14,
-        15,
-        27
-      ],
-      [
-        20,
-        51,
-        285
+        24,
+        43,
+        279
       ]
     ]
   },
-  "n_after_dedup": 2462,
+  "n_after_dedup": 2407,
   "data_path": "data\\processed\\review_processed(fix).csv",
   "label_source": "rating",
-  "n_total": 3029,
-  "n_train_data": 1969,
-  "n_test_data": 493,
+  "n_total": 3007,
+  "n_train_data": 1925,
+  "n_test_data": 482,
   "label_distribution": {
-    "POSITIF": 1777,
-    "NEGATIF": 403,
-    "NETRAL": 282
+    "POSITIF": 1727,
+    "NEGATIF": 402,
+    "NETRAL": 278
   },
   "label_distribution_train": {
-    "POSITIF": 1421,
+    "POSITIF": 1381,
     "NEGATIF": 322,
-    "NETRAL": 226
+    "NETRAL": 222
   },
   "label_distribution_test": {
-    "POSITIF": 356,
-    "NEGATIF": 81,
+    "POSITIF": 346,
+    "NEGATIF": 80,
     "NETRAL": 56
   },
   "config": {
