@@ -43,6 +43,8 @@ PROTECTED_WORDS = {
     'macet', 'lancar', 'lambat', 'mahal', 'murah', 'aman', 'rusak', 'bau', 'panas',
     'antre', 'tiket', 'imigrasi', 'paspor', 'visa', 'feri', 'fery', 'kapal',
     'parkir', 'toilet', 'lift', 'eskalator', 'ac', 'suap', 'korupsi', 'tipu',
+    # Kata kontras & intensifier (untuk menangkap kalimat campuran & penekanan)
+    'tapi', 'tetapi', 'namun', 'cuma', 'hanya', 'terlalu', 'sangat',
 }
 
 # Kata generik & nama pelabuhan (Entity Masking untuk mencegah bias lokasi)
