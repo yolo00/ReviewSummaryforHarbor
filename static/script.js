@@ -993,15 +993,86 @@ function updateSummaryCounts(total, pos, neg, net, avgRating) {
     if (avgRating !== undefined) setText("kpiRating", avgRating);
 }
 
+/* ============ FILTER SENTIMEN RINGKASAN ============ */
+let activeSummarySentiment = "NEGATIF";
+
+const SUMMARY_META = {
+    POSITIF: {
+        label: "positif",
+        color: "var(--positif)",
+        bg: "rgba(0,184,9,0.09)",
+        border: "rgba(0,184,9,0.3)",
+        iconLeft: "fa-solid fa-thumbs-up",
+        titleLeft: "Temuan Aspek & Keunggulan Utama",
+        iconRight: "fa-regular fa-face-smile",
+        titleRight: "Contoh Ulasan Positif Terbaru",
+        alertIcon: "fa-solid fa-circle-check",
+        lblVolume: "• Volume Pujian Tertinggi:",
+        lblVolumeUnit: "pujian",
+        lblRate: "• Aspek dengan Proporsi Sentimen Positif Tertinggi:",
+        lblPort: "• Pelabuhan dengan Ulasan Positif Terbanyak:",
+        emptyText: "Tidak ada ulasan positif pada filter ini."
+    },
+    NETRAL: {
+        label: "netral",
+        color: "var(--netral-text)",
+        bg: "rgba(255,204,0,0.16)",
+        border: "rgba(255,204,0,0.45)",
+        iconLeft: "fa-solid fa-scale-balanced",
+        titleLeft: "Temuan Aspek & Ulasan Netral",
+        iconRight: "fa-regular fa-face-meh",
+        titleRight: "Contoh Ulasan Netral Terbaru",
+        alertIcon: "fa-solid fa-circle-info",
+        lblVolume: "• Aspek Paling Sering Dibahas (Netral):",
+        lblVolumeUnit: "ulasan",
+        lblRate: "• Aspek dengan Proporsi Sentimen Netral Tertinggi:",
+        lblPort: "• Pelabuhan dengan Ulasan Netral Terbanyak:",
+        emptyText: "Tidak ada ulasan netral pada filter ini."
+    },
+    NEGATIF: {
+        label: "negatif",
+        color: "var(--negatif)",
+        bg: "rgba(157,0,3,0.08)",
+        border: "rgba(157,0,3,0.3)",
+        iconLeft: "fa-solid fa-thumbtack",
+        titleLeft: "Temuan Aspek & Distribusi Keluhan",
+        iconRight: "fa-solid fa-comment-slash",
+        titleRight: "Contoh Ulasan Negatif Terbaru",
+        alertIcon: "fa-solid fa-triangle-exclamation",
+        lblVolume: "• Volume Keluhan Tertinggi:",
+        lblVolumeUnit: "keluhan",
+        lblRate: "• Aspek dengan Proporsi Sentimen Negatif Tertinggi:",
+        lblPort: "• Pelabuhan Paling Dikeluhkan:",
+        emptyText: "Tidak ada ulasan negatif pada filter ini."
+    }
+};
+
+function setSummarySentiment(sentiment, btnEl) {
+    activeSummarySentiment = sentiment;
+    document.querySelectorAll("#summarySentimentTabs button").forEach(b => b.classList.remove("active"));
+    if (btnEl) btnEl.classList.add("active");
+
+    renderNegativeReviews(processedReviewData);
+    renderAspectAnalysis(processedReviewData);
+}
+
 function renderNegativeReviews(dataList) {
     const el = document.getElementById("listNegatif");
+    const titleEl = document.getElementById("listUlasanTitle");
     if (!el) return;
-    const negatives = (dataList || []).filter(r => getSentiment(r) === "NEGATIF").slice(0, 10);
-    if (!negatives.length) {
-        el.innerHTML = '<p class="text-muted small mb-0">Tidak ada ulasan negatif.</p>';
+
+    const meta = SUMMARY_META[activeSummarySentiment] || SUMMARY_META.NEGATIF;
+    if (titleEl) {
+        titleEl.innerHTML = `<i class="${meta.iconRight} me-2" style="color: ${meta.color};"></i>${meta.titleRight}`;
+    }
+
+    const filtered = (dataList || []).filter(r => getSentiment(r) === activeSummarySentiment).slice(0, 10);
+    if (!filtered.length) {
+        el.innerHTML = `<p class="text-muted small mb-0">${meta.emptyText}</p>`;
         return;
     }
-    el.innerHTML = negatives.map(r => {
+
+    el.innerHTML = filtered.map(r => {
         const port = escapeHtml(getPortName(r));
         const text = escapeHtml(r.review || r.final_text || "-");
         return `
@@ -1017,66 +1088,82 @@ function renderNegativeReviews(dataList) {
 
 function renderAspectAnalysis(dataList) {
     const container = document.getElementById("aspekContent");
+    const titleEl = document.getElementById("aspekCardTitle");
     if (!container) return;
+
+    const meta = SUMMARY_META[activeSummarySentiment] || SUMMARY_META.NEGATIF;
+    if (titleEl) {
+        titleEl.innerHTML = `<i class="${meta.iconLeft} me-2" style="color: ${meta.color};"></i>${meta.titleLeft}`;
+    }
+
     if (!dataList || dataList.length === 0) {
         container.innerHTML = '<p class="text-muted small mb-0">Tidak ada data.</p>';
         return;
     }
 
-    const aspectStats = {}, portNegatives = {};
-    let totalNegatif = 0;
+    const aspectStats = {}, portCounts = {};
+    let totalTarget = 0;
 
     dataList.forEach(row => {
         const sentiment = getSentiment(row);
         const text = (row.review || row.final_text || "").toLowerCase();
         const port = getPortName(row);
 
-        if (sentiment === "NEGATIF") { totalNegatif++; portNegatives[port] = (portNegatives[port] || 0) + 1; }
+        if (sentiment === activeSummarySentiment) {
+            totalTarget++;
+            portCounts[port] = (portCounts[port] || 0) + 1;
+        }
 
         for (const [aspect, keywords] of Object.entries(ASPECT_KEYWORDS)) {
             if (keywords.some(kw => text.includes(kw))) {
-                if (!aspectStats[aspect]) aspectStats[aspect] = { pos: 0, neg: 0, total: 0 };
-                const a = aspectStats[aspect]; a.total++;
-                if (sentiment === "POSITIF") a.pos++;
-                else if (sentiment === "NEGATIF") a.neg++;
+                if (!aspectStats[aspect]) aspectStats[aspect] = { match: 0, total: 0 };
+                aspectStats[aspect].total++;
+                if (sentiment === activeSummarySentiment) aspectStats[aspect].match++;
             }
         }
     });
 
-    if (totalNegatif === 0) {
-        container.innerHTML = `<div class="alert alert-success py-2 mb-0" style="background-color: rgba(0,184,9,0.1); border: 1px solid var(--positif); color: var(--positif);">
-            <i class="fa-solid fa-check me-1"></i> Tidak ada ulasan negatif pada filter ini.
+    if (totalTarget === 0) {
+        container.innerHTML = `<div class="alert py-2 mb-0 small"
+            style="background-color: ${meta.bg}; border: 1px solid ${meta.border}; color: ${meta.color};">
+            <i class="${meta.alertIcon} me-1"></i> ${meta.emptyText}
         </div>`;
         return;
     }
 
-    const byVolume = Object.entries(aspectStats).filter(([_, s]) => s.neg > 0).sort((a, b) => b[1].neg - a[1].neg);
-    const byRate   = Object.entries(aspectStats).filter(([_, s]) => s.total >= 3 && s.neg > 0).sort((a, b) => (b[1].neg / b[1].total) - (a[1].neg / a[1].total));
-    const topPort  = Object.entries(portNegatives).sort((a, b) => b[1] - a[1])[0];
+    const byVolume = Object.entries(aspectStats)
+        .filter(([_, s]) => s.match > 0)
+        .sort((a, b) => b[1].match - a[1].match);
+
+    const byRate = Object.entries(aspectStats)
+        .filter(([_, s]) => s.total >= 3 && s.match > 0)
+        .sort((a, b) => (b[1].match / b[1].total) - (a[1].match / a[1].total));
+
+    const topPort = Object.entries(portCounts).sort((a, b) => b[1] - a[1])[0];
 
     container.innerHTML = `
         <div class="alert py-2 small fw-600 mb-3"
-             style="background-color: rgba(157,0,3,0.08); border: 1px solid rgba(157,0,3,0.3); color: var(--negatif);">
-            <i class="fa-solid fa-triangle-exclamation me-1"></i>
-            ${totalNegatif} ulasan negatif dari ${dataList.length} total
-            (${((totalNegatif / dataList.length) * 100).toFixed(0)}%)
+             style="background-color: ${meta.bg}; border: 1px solid ${meta.border}; color: ${meta.color};">
+            <i class="${meta.alertIcon} me-1"></i>
+            ${totalTarget} ulasan ${meta.label} dari ${dataList.length} total
+            (${((totalTarget / dataList.length) * 100).toFixed(0)}%)
         </div>
         <div class="mb-3 mt-4">
-            <strong class="d-block mb-1" style="font-size: 14px; color: var(--primary);">• Volume Keluhan Tertinggi:</strong>
+            <strong class="d-block mb-1" style="font-size: 14px; color: var(--primary);">${meta.lblVolume}</strong>
             <p class="text-muted mb-0" style="font-size: 13px;">
-                ${byVolume[0] ? `<b>${escapeHtml(byVolume[0][0])}</b> (${byVolume[0][1].neg} keluhan)` : "-"}
+                ${byVolume[0] ? `<b>${escapeHtml(byVolume[0][0])}</b> (${byVolume[0][1].match} ${meta.lblVolumeUnit})` : "-"}
             </p>
         </div>
         <div class="mb-3">
-            <strong class="d-block mb-1" style="font-size: 14px; color: var(--primary);">• Aspek dengan Proporsi Sentimen Negatif Tertinggi:</strong>
+            <strong class="d-block mb-1" style="font-size: 14px; color: var(--primary);">${meta.lblRate}</strong>
             <p class="text-muted mb-0" style="font-size: 13px;">
-                ${byRate[0] ? `<b>${escapeHtml(byRate[0][0])}</b> (${((byRate[0][1].neg / byRate[0][1].total) * 100).toFixed(0)}% negatif, minimal 3 ulasan)` : "-"}
+                ${byRate[0] ? `<b>${escapeHtml(byRate[0][0])}</b> (${((byRate[0][1].match / byRate[0][1].total) * 100).toFixed(0)}% ${meta.label}, minimal 3 ulasan)` : "-"}
             </p>
         </div>
         <div class="mb-3">
-            <strong class="d-block mb-1" style="font-size: 14px; color: var(--primary);">• Pelabuhan Paling Dikeluhkan:</strong>
+            <strong class="d-block mb-1" style="font-size: 14px; color: var(--primary);">${meta.lblPort}</strong>
             <p class="text-muted mb-0" style="font-size: 13px;">
-                ${topPort ? `<b>${escapeHtml(topPort[0])}</b> (${topPort[1]} keluhan)` : "-"}
+                ${topPort ? `<b>${escapeHtml(topPort[0])}</b> (${topPort[1]} ${meta.lblVolumeUnit})` : "-"}
             </p>
         </div>
     `;

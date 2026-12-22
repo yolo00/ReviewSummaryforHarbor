@@ -651,3 +651,71 @@ body.dashboard-page { background-color: var(--bg-page); }
         max-height: 30px;
     }
 }
+
+/* =========================================================
+   FILTER SENTIMEN RINGKASAN FAKTA (SEGMENTED TABS)
+   ========================================================= */
+.summary-sentiment-tabs {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    background-color: var(--bg-card);
+    border: 1px solid rgba(13, 71, 161, 0.10);
+    border-radius: 999px;
+    box-shadow: var(--shadow-sm);
+}
+
+.summary-tab-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.summary-tab-btn:hover:not(.active) {
+    background-color: var(--hover-bg);
+    color: var(--hover-text);
+}
+
+/* State Aktif per Sentimen (Selaras Palet FerryPulse) */
+.summary-tab-btn[data-sentiment="POSITIF"].active {
+    background-color: var(--positif);
+    color: #FFFFFF;
+    box-shadow: 0 3px 10px rgba(0, 184, 9, 0.25);
+}
+
+.summary-tab-btn[data-sentiment="NETRAL"].active {
+    background-color: var(--netral);
+    color: #333333;
+    box-shadow: 0 3px 10px rgba(255, 204, 0, 0.35);
+}
+
+.summary-tab-btn[data-sentiment="NEGATIF"].active {
+    background-color: var(--negatif);
+    color: #FFFFFF;
+    box-shadow: 0 3px 10px rgba(157, 0, 3, 0.25);
+}
+
+/* Responsive untuk layar HP kecil */
+@media (max-width: 480px) {
+    .summary-sentiment-tabs {
+        width: 100%;
+        justify-content: space-between;
+    }
+    .summary-tab-btn {
+        flex: 1;
+        justify-content: center;
+        padding: 7px 8px;
+        font-size: 12px;
+    }
+}

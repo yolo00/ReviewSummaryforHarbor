@@ -222,12 +222,26 @@
                     </div>
                 </div>
 
-                <!-- Ringkasan Fakta -->
-                <h5 class="fw-800 mb-3 mt-5">Ringkasan Fakta & Analisis Data Terfilter</h5>
+            <!-- Ringkasan Fakta -->
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3 mt-5">
+                    <h5 class="fw-800 mb-0">Ringkasan Fakta & Analisis Data Terfilter</h5>
+                    <div class="summary-sentiment-tabs" role="group" aria-label="Filter Sentimen Ringkasan" id="summarySentimentTabs">
+                        <button type="button" class="summary-tab-btn" data-sentiment="POSITIF" onclick="setSummarySentiment('POSITIF', this)">
+                            <i class="fa-regular fa-face-smile"></i> Positif
+                        </button>
+                        <button type="button" class="summary-tab-btn" data-sentiment="NETRAL" onclick="setSummarySentiment('NETRAL', this)">
+                            <i class="fa-regular fa-face-meh"></i> Netral
+                        </button>
+                        <button type="button" class="summary-tab-btn active" data-sentiment="NEGATIF" onclick="setSummarySentiment('NEGATIF', this)">
+                            <i class="fa-regular fa-face-frown"></i> Negatif
+                        </button>
+                    </div>
+                </div>
+
                 <div class="row g-4 mb-4">
                     <div class="col-lg-6">
                         <div class="card border-0 shadow-sm h-100 p-4 rounded-4">
-                            <h6 class="fw-800 mb-3">
+                            <h6 class="fw-800 mb-3" id="aspekCardTitle">
                                 <i class="fa-solid fa-thumbtack me-2" style="color: var(--negatif);"></i>
                                 Temuan Aspek & Distribusi Keluhan
                             </h6>
@@ -236,7 +250,7 @@
                     </div>
                     <div class="col-lg-6">
                         <div class="card border-0 shadow-sm h-100 p-4 rounded-4">
-                            <h6 class="fw-800 mb-3">
+                            <h6 class="fw-800 mb-3" id="listUlasanTitle">
                                 <i class="fa-solid fa-comment-slash me-2" style="color: var(--negatif);"></i>
                                 Contoh Ulasan Negatif Terbaru
                             </h6>
