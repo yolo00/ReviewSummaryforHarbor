@@ -990,7 +990,31 @@ function updateSummaryCounts(total, pos, neg, net, avgRating) {
     setText("kpiPositif", pos);
     setText("kpiNetral", net);
     setText("kpiNegatif", neg);
+    setText("tabCountPos", pos);
+    setText("tabCountNet", net);
+    setText("tabCountNeg", neg);
     if (avgRating !== undefined) setText("kpiRating", avgRating);
+}
+
+let _searchTimer = null;
+
+function filterReviewTable() {
+    clearTimeout(_searchTimer);
+    _searchTimer = setTimeout(() => {
+        const input = document.getElementById("tableSearchInput");
+        const tbody = document.getElementById("tableBody");
+        if (!input || !tbody) return;
+
+        const keyword = input.value.toLowerCase().trim();
+        const rows = tbody.children; // lebih cepat dari querySelectorAll("tr")
+
+        for (let i = 0; i < rows.length; i++) {
+            const tr = rows[i];
+            // textContent jauh lebih ringan daripada innerText (tanpa reflow)
+            const text = tr.textContent.toLowerCase();
+            tr.style.display = (!keyword || text.includes(keyword)) ? "" : "none";
+        }
+    }, 180); // tunggu 180ms setelah berhenti mengetik
 }
 
 /* ============ FILTER SENTIMEN RINGKASAN ============ */
@@ -1076,12 +1100,12 @@ function renderNegativeReviews(dataList) {
         const port = escapeHtml(getPortName(r));
         const text = escapeHtml(r.review || r.final_text || "-");
         return `
-            <div class="border-bottom pb-2 mb-2">
+            <div class="review-item-card">
                 <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span class="fw-bold small" style="color: var(--primary);">${port}</span>
+                    <span class="fw-bold small" style="color: var(--primary);"><i class="fa-solid fa-location-dot me-1"></i>${port}</span>
                     <span class="rating-badge">${escapeHtml(r.rating || "-")} <i class="fa-solid fa-star"></i></span>
                 </div>
-                <p class="text-muted mb-1 mt-1" style="font-size:13px;">${text}</p>
+                <p class="text-muted mb-0 mt-1" style="font-size:13px; line-height:1.55;">${text}</p>
             </div>`;
     }).join("");
 }
