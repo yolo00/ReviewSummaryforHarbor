@@ -1,5 +1,6 @@
 """Penyimpanan & pembacaan laporan model (evaluasi + istilah penting) ke file JSON."""
 import json
+import math
 import os
 from datetime import datetime
 
@@ -14,13 +15,29 @@ def _r(x, nd=4):
     return round(float(x), nd)
 
 
+def _clean_json_nan(obj):
+    if isinstance(obj, float) and (math.isnan(obj) or math.isinf(obj)):
+        return None
+    if isinstance(obj, dict):
+        return {k: _clean_json_nan(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_clean_json_nan(v) for v in obj]
+    return obj
+
+
 def save_json(data, path):
-    """Simpan dict ke file JSON (UTF-8, rapi)."""
+    """Simpan dict ke file JSON (UTF-8, rapi, aman untuk browser/JS)."""
     folder = os.path.dirname(path)
     if folder:
         os.makedirs(folder, exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+        json.dump(
+            _clean_json_nan(data),
+            f,
+            ensure_ascii=False,
+            indent=2,
+            allow_nan=False,
+        )
     return path
 
 

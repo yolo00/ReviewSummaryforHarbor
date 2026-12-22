@@ -65,8 +65,8 @@ CUSTOM_STOPWORDS = {
     'terlalu', 'saja', 'sudah', 'akan', 'ada', 'jadi', 'pun',
     'lah', 'kah', 'tah', 'nih', 'tuh', 'dong', 'deh', 'kok',
     'sih', 'ya', 'yah', 'yo', 'wkwk', 'hehe', 'haha', 'hahaha',
-    'eh','bang','neng','pak','bu','yah','tuh','noh','sih',
-    'mampir','boleh','kasih','terus','perubahan','mungkin','tambah', 'ditambah',
+    'eh', 'bang', 'neng', 'pak', 'bu', 'noh',
+    'mampir', 'boleh', 'kasih', 'terus', 'perubahan', 'mungkin', 'tambah', 'ditambah',
     'yg', 'utk', 'dgn', 'dg', 'dr', 'sdh', 'lg', 'jg', 'klo', 'tdk', 'gk', 'nggak',
     'dll', 'rb', 'rp', 'the', 'in', 'to', 'of', 'for', 'and', 'is', 'a', 'an',
     'saya', 'aku', 'kami', 'kita', 'kamu', 'anda', 'dia', 'mereka', 'nya',
@@ -74,19 +74,18 @@ CUSTOM_STOPWORDS = {
     'atau', 'tapi', 'namun', 'karena', 'sebab', 'untuk', 'bagi', 'dengan',
     'bisa', 'dapat', 'mau', 'ingin', 'harus', 'perlu', 'coba', 'mohon', 'tolong',
 
-
     # Kata kerja/kata benda umum yang sering muncul sebagai pengisi kalimat
-    'orang', 'buat', 'bawa', 'datang', 'keluar', 'masuk', 'lihat',
+    'orang', 'buat', 'bawa', 'keluar', 'masuk', 'lihat',
     'hubung', 'bangun', 'tingkat', 'saran', 'libur', 'pagi', 'malam',
     'tahun', 'kesini', 'kesana', 'sekitar', 'bagian', 'sisi', 'arah',
-    'tempat', 'lokasi', 'area', 'pintu', 'jalan', 'naik', 'turun',
-    'pergi', 'pulang', 'sampai', 'tiba', 'tunggu', 'nunggu',
+    'tempat', 'area', 'pintu', 'naik', 'turun',
+    'pergi', 'pulang', 'sampai', 'tiba',
     'kali', 'hari', 'jam', 'menit', 'waktu', 'bulan', 'minggu', 'pekan',
-    'alas', 'hal', 'cara', 'macam', 'jenis', 'bagus', 'milik', 'sedia',
+    'alas', 'hal', 'cara', 'macam', 'jenis', 'milik', 'sedia',
 }
 
 SLANG_DICT = {
-    'lwt' : 'lewat', 'mo': 'mau',
+    'lwt': 'lewat', 'mo': 'mau',
     'kemane': 'ke mana',
     'kaga': 'tidak',
     'numpang': 'menumpang',
@@ -105,12 +104,12 @@ SLANG_DICT = {
     'disebrang': 'di seberang',
     'kesebrang': 'ke seberang',
     'kesana': 'ke sana',
-    'tp' : 'tapi',
-    'sutris' : 'stres',
+    'tp': 'tapi',
+    'sutris': 'stres',
     'tksi': 'taksi',
     'taxy': 'taksi',
     'prkir': 'parkir',
-    'prkiran': 'parkiran',
+    'prkiran': 'parkir',
     'parkiran': 'parkir',
     'tkt': 'tiket',
     'tik': 'tiket',
@@ -133,7 +132,6 @@ SLANG_DICT = {
     'bngt': 'banget',
     'bngat': 'banget',
     'skali': 'sekali',
-    'bgtu': 'begitu',
     'hrs': 'harus',
     'hrus': 'harus',
     'dpt': 'dapat',
@@ -169,7 +167,6 @@ SLANG_DICT = {
     'doang': 'saja',
     'mulu': 'terus',
     'trus': 'terus',
-    'bgt': 'banget',
     'mantul': 'mantap',
     'keren': 'keren',
     'ok': 'oke',
@@ -197,6 +194,23 @@ SLANG_DICT = {
     'tau': 'tahu',
     'liat': 'lihat',
     'bilang': 'katakan',
+    # Variasi negasi informal dan typo umum
+    'gak': 'tidak',
+    'ngga': 'tidak',
+    'enggak': 'tidak',
+    'engga': 'tidak',
+    'kagak': 'tidak',
+    'ndak': 'tidak',
+    'gx': 'tidak',
+    'blm': 'belum',
+    'blom': 'belum',
+    'bkn': 'bukan',
+    'jgn': 'jangan',
+    'krg': 'kurang',
+    'udh': 'sudah',
+    'mantab': 'mantap',
+    'seneng': 'senang',
+    'musholla': 'mushola',
 }
 
 ID_KEYWORDS = {
@@ -380,8 +394,15 @@ try:
 except Exception:  # versi deep_translator berbeda: lewati saja
     pass
 
-# Regex PII (Nomor Telepon Indonesia & Alamat Email)
-PHONE_REGEX = re.compile(r'(?<!\d)(\+62|62|0)8[1-9][0-9]{6,10}(?!\d)')
+# Regex PII (Nomor Telepon Indonesia/Singapura/Malaysia & Alamat Email)
+PHONE_REGEX = re.compile(
+    r'(?<!\d)(?:'
+    r'(?:\(\+62\)|\+62|62|0)[\s.-]*8[1-9](?:[\s.-]*\d){6,10}'
+    r'|\(08[1-9]\d{1,2}\)[\s.-]*\d{3,4}[\s.-]*\d{3,4}'
+    r'|(?:\(\+65\)|\+65)[\s.-]*[689](?:[\s.-]*\d){7}'
+    r'|(?:\(\+60\)|\+60)[\s.-]*1\d(?:[\s.-]*\d){7,8}'
+    r')(?!\d)'
+)
 EMAIL_REGEX = re.compile(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b')
 
 
@@ -401,6 +422,18 @@ def _strip_pii_for_nlp(text):
     s = PHONE_REGEX.sub(' ', s)
     s = EMAIL_REGEX.sub(' ', s)
     return s
+
+
+def _sanitize_for_translate(text):
+    """Hapus PII & penanda sensor sebelum teks dikirim ke API translasi eksternal.
+    Jika tidak ada PII/marker (hasil sama persis dengan input), kembalikan string
+    asli apa adanya agar cache key .translate_cache.json tetap cocok."""
+    s = str(text)
+    cleaned = _strip_pii_for_nlp(s)
+    cleaned = REDACTION_MARKER_REGEX.sub(' ', cleaned)
+    if cleaned == s:
+        return s
+    return re.sub(r'\s+', ' ', cleaned).strip()
 
 
 def _norm_set(words):
@@ -540,7 +573,7 @@ class TextPreprocessor:
         if not self._dirty_cache and not force:
             return
         try:
-            os.makedirs(os.path.dirname(self._translate_cache_path), exist_ok=True)
+            os.makedirs(os.path.dirname(self._translate_cache_path) or ".", exist_ok=True)
             tmp = self._translate_cache_path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(self._translate_cache, f, ensure_ascii=False)
@@ -577,7 +610,18 @@ class TextPreprocessor:
         if text_col not in subset:
             subset = [text_col]
         before = len(df)
-        df = df.drop_duplicates(subset=subset, keep="first").copy()
+
+        # Normalisasi key sementara agar nilai teks asli di df tidak ikut berubah
+        key_df = pd.DataFrame(index=df.index)
+        for col in subset:
+            key_df[col] = (
+                df[col].fillna('').astype(str)
+                .str.replace(r'\s+', ' ', regex=True)
+                .str.strip().str.casefold()
+            )
+        mask_keep = ~key_df.duplicated(keep="first")
+        df = df[mask_keep].copy()
+
         stats = {"before": before, "after": len(df),
                  "removed": before - len(df), "subset": subset}
         df.attrs["dedup_stats"] = stats
@@ -594,7 +638,7 @@ class TextPreprocessor:
             return None, None, None, 'empty'
 
         probe = re.sub(r'http\S+|www\S+', '', text)
-        probe = emoji.replace_emoji(probe, replace='')
+        probe = emoji.replace_emoji(probe, replace=' ')
         words = re.findall(r'[A-Za-z]+', probe)
 
         if not words:
@@ -921,18 +965,22 @@ class TextPreprocessor:
         # Penanda sensor ([PHONE_REDACTED]/[EMAIL_REDACTED]) dari CSV hasil proses
         # sebelumnya jangan sampai menjadi kata "phone"/"redacted" di teks NLP.
         text = REDACTION_MARKER_REGEX.sub(' ', text)
+        # Hapus karakter ikon Private Use Area Google Maps sebelum emoji
+        text = re.sub(r'[\ue000-\uf8ff]', ' ', text)
 
         for pat in [
             r"lihat terjemahan\s*\([^)]*\)", r"lihat terjemahan\b",
             r"lihat terjemahan lainnya\b", r"terjemahkan ulasan ini\b",
+            r"lihat versi asli\s*\([^)]*\)", r"lihat versi asli\b",
             r"see translation\s*\([^)]*\)", r"see translation\b",
             r"see original\s*\([^)]*\)", r"see original\b",
+            r"view original\s*\([^)]*\)", r"view original\b",
             r"translated by google\b", r"diterjemahkan oleh google\b",
             r"\(translated by google\)", r"\(diterjemahkan oleh google\)",
             r"\(original\)", r"\(asli\)",
         ]:
             text = re.sub(pat, " ", text, flags=re.IGNORECASE)
-        text = emoji.replace_emoji(text, replace='')
+        text = emoji.replace_emoji(text, replace=' ')
         text = re.sub(r'(https?://\S+|www\.\S+)', ' ', text)
         text = re.sub(r'[^a-z\s]', ' ', text)
         text = re.sub(r'(.)\1{2,}', r'\1', text)
@@ -1015,7 +1063,7 @@ class TextPreprocessor:
         if not isinstance(t, str):
             return False
         probe = re.sub(r'http\S+|www\S+', '', t)
-        probe = emoji.replace_emoji(probe, replace='')
+        probe = emoji.replace_emoji(probe, replace=' ')
         return bool(re.search(r'[A-Za-z]', probe))
 
     # ------------------------------------------------------------------
@@ -1165,13 +1213,21 @@ class TextPreprocessor:
         # ============================================================
         # 4. TRANSLASI
         # ============================================================
+        # Siapkan teks yang sudah disanitasi (tanpa PII & penanda sensor) sebelum
+        # dikirim ke API translasi eksternal. Teks tanpa PII dikembalikan apa adanya
+        # agar cache key .translate_cache.json tetap cocok.
+        texts_for_translate = [
+            _sanitize_for_translate(t) if lang in TRANSLATE_LANGS else t
+            for t, lang in zip(df['valid_text'], df['lang'])
+        ]
+
         need_translate = int(sum(1 for l in df['lang'] if l in TRANSLATE_LANGS))
         if self.skip_translate and need_translate > 0:
             print(f"\n⚠️  SKIP_TRANSLATE aktif: {need_translate} ulasan EN/MS "
                   f"akan MELEWATI translasi.", file=sys.stderr, flush=True)
         elif need_translate and not self.skip_translate:
             cached_count = sum(
-                1 for text, lang in zip(df['valid_text'], df['lang'])
+                1 for text, lang in zip(texts_for_translate, df['lang'])
                 if lang in TRANSLATE_LANGS
                 and self._cache_key(str(text)) in self._translate_cache
             )
@@ -1183,8 +1239,17 @@ class TextPreprocessor:
                   file=sys.stderr, flush=True)
 
         translated, statuses = self.translate_batch(
-            df['valid_text'].tolist(), df['lang'].tolist()
+            texts_for_translate, df['lang'].tolist()
         )
+
+        # Untuk baris yang TIDAK berhasil diterjemahkan (not_needed, gagal, skip),
+        # kembalikan translated_text ke valid_text asli agar langkah 9 (sensor PII)
+        # menandai [PHONE_REDACTED]/[EMAIL_REDACTED] secara konsisten.
+        valid_text_list = df['valid_text'].tolist()
+        for i, st in enumerate(statuses):
+            if st not in TRANSLATION_OK_STATUSES:
+                translated[i] = valid_text_list[i]
+
         df['translated_text'] = translated
         df['translation_status'] = statuses
 
@@ -1196,7 +1261,7 @@ class TextPreprocessor:
         # ============================================================
         # 8. FILTER KOSONG SETELAH STEMMING
         # ============================================================
-        mask_empty = df['final_text'].str.strip() == ''
+        mask_empty = df['final_text'].fillna('').astype(str).str.strip() == ''
         n_empty = int(mask_empty.sum())
         if n_empty:
             dropped = df[mask_empty].copy()
@@ -1255,12 +1320,25 @@ class TextPreprocessor:
                              f"--no-translate / SKIP_TRANSLATE=1.")
 
         df = df.copy().reset_index(drop=True)
+
+        # [DATA MINIMIZATION] Hapus kolom identitas pengguna jika masih ada
+        cols_to_drop = [c for c in df.columns if c.strip().lower() in IDENTITY_COLUMNS]
+        if cols_to_drop:
+            df = df.drop(columns=cols_to_drop)
+            print(f"🔒 Data Minimization: kolom identitas dihapus {cols_to_drop}",
+                  file=sys.stderr, flush=True)
+
         if sentiment_col not in df.columns:
             sentiment_col = None
         dropped_frames = []
         self.no_text_stats["total_awal"] = len(df)
 
         if mode == MODE_RETRANSLATE:
+            # Cast ke object agar df.at[i, ...] tidak error dtype pandas
+            df['translated_text'] = df['translated_text'].astype(object)
+            if 'translation_status' in df.columns:
+                df['translation_status'] = df['translation_status'].astype(object)
+
             need = (df['lang'].isin(TRANSLATE_LANGS)
                     & ~df['translation_status'].isin(TRANSLATION_OK_STATUSES))
             idx = df.index[need]
@@ -1269,19 +1347,25 @@ class TextPreprocessor:
 
             newly_ok = pd.Series(False, index=df.index)
             if len(idx):
-                fallback = df[text_col] if text_col in df.columns else ''
-                src = df.loc[idx, 'valid_text'].fillna(fallback).astype(str)
-                # penanda sensor PII dibuang agar tidak ikut diterjemahkan
-                src = src.apply(lambda s: REDACTION_MARKER_REGEX.sub(' ', s).strip())
+                # Fallback ke kolom teks asli jika valid_text NaN/kosong
+                if text_col in df.columns:
+                    fallback = df.loc[idx, text_col].fillna('').astype(str)
+                else:
+                    fallback = pd.Series('', index=idx)
+                raw_valid = df.loc[idx, 'valid_text']
+                has_content = raw_valid.notna() & raw_valid.astype(str).str.strip().ne('')
+                src = raw_valid.astype(str).where(has_content, fallback)
+                src = src.apply(_sanitize_for_translate)
+
                 translated, statuses = self.translate_batch(
                     src.tolist(), df.loc[idx, 'lang'].tolist()
                 )
                 for i, tr, st in zip(idx, translated, statuses):
                     if st == "not_needed":
                         continue
-                    df.at[i, 'translated_text'] = tr
                     df.at[i, 'translation_status'] = st
                     if st in TRANSLATION_OK_STATUSES:
+                        df.at[i, 'translated_text'] = tr
                         newly_ok[i] = True
             print(f"✅ {int(newly_ok.sum())} ulasan baru berhasil diterjemahkan.",
                   file=sys.stderr, flush=True)
