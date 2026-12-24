@@ -178,6 +178,13 @@ def _is_date_line(line):
 
 # ============ DRIVER ============
 def init_driver():
+    remote_url = os.environ.get("SELENIUM_REMOTE_URL", "").strip()
+    if remote_url:
+        options = ChromeOptions()
+        options.add_argument("--headless=new")
+        return webdriver.Remote(command_executor=remote_url, options=options)
+    if os.environ.get("VERCEL") == "1":
+        raise RuntimeError("SELENIUM_REMOTE_URL belum diatur untuk browser jarak jauh.")
     prefs = {
         "profile.managed_default_content_settings.images": 1,
         "profile.default_content_setting_values.notifications": 2,

@@ -1,0 +1,9 @@
+{
+  "schedules": {
+    "pembaruan": {
+      "root": ".",
+      "entrypoint": "app",
+      "runtime": "python"
+    }
+  }
+}

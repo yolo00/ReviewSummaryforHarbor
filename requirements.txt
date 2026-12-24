@@ -11,3 +11,5 @@ Sastrawi
 deep-translator
 langdetect
 emoji
+vercel-schedules
+psycopg[binary]

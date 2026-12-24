@@ -1,0 +1,9 @@
+scraper/edge_profile/
+no need/
+**/__pycache__/
+*.pyc
+*.bak
+debug_*.png
+debug_*.json
+debug_*.py
+*.patch

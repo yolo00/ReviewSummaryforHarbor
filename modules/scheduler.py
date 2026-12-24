@@ -95,7 +95,7 @@ def _belum_pernah_jalan():
         _parse_waktu(state.get("terakhir_percobaan")) is None
 
 
-def _sudah_waktunya(sekarang=None):
+def _sudah_waktunya(sekarang=None, state=None):
     """True bila pembaruan sudah jatuh tempo.
 
     - Belum pernah jalan                       -> True
@@ -104,7 +104,7 @@ def _sudah_waktunya(sekarang=None):
     - Selain itu                               -> True
     """
     sekarang = sekarang or datetime.now()
-    state = _baca_state()
+    state = _baca_state() if state is None else state
     terakhir = _parse_waktu(state.get("terakhir_dijalankan"))
     percobaan = _parse_waktu(state.get("terakhir_percobaan"))
 
