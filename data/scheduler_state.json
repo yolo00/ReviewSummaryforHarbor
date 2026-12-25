@@ -1,6 +1,7 @@
 {
-  "terakhir_percobaan": "2026-12-24 00:06:34",
+  "terakhir_percobaan": "2026-12-25 11:11:47",
   "sukses": false,
-  "hasil_terakhir": "Scraping gagal: Message: target frame detached\n  (failed to check if window was closed: disconnected: Unable to receive message from renderer)\n  (Session info: MicrosoftEdge=159.0.4402.78)\nStacktrace:\nSymbols not available. Dumping unresolved backtrace:\n\t(No symbol) [0x7ff7a28038d5]\n\t(No symbol) [0x7ff7a275f104]\n\t(No symbol) [0x7ff7a25056ff]\n\t(No symbol) [0x7ff7a24f8078]\n\t(No symbol) [0x7ff7a24f71bd]\n\t(No symbol) [0x7ff7a2512948]\n\t(No symbol) [0x7ff7a251201a]\n\t(No symbol) [0x7ff7a25120f1]\n\t(No symbol) [0x7ff7a258e269]\n\t(No symbol) [0x7ff7a254768c]\n\t(No symbol) [0x7ff7a254686a]\n\t(No symbol) [0x7ff7a25474b3]\n\t(No symbol) [0x7ff7a268372f]\n\t(No symbol) [0x7ff7a268ecb2]\n\t(No symbol) [0x7ff7a289f075]\n\t(No symbol) [0x7ff7a28a4651]\n\t(No symbol) [0x7ff7a276ac90]\n\t(No symbol) [0x7ff7a2765c54]\n\t(No symbol) [0x7ff7a2765d7a]\n\t(No symbol) [0x7ff7a27574c8]\n\t(No symbol) [0x7ffeb1cedda7]\n\t(No symbol) [0x7ffeb315ee4c]\n",
-  "ulasan_baru": 0
+  "hasil_terakhir": "Scraping tidak berhasil. Selesai. 0 baru (0 media), 0 sudah ada. ❌ Gagal: 19.",
+  "ulasan_baru": 0,
+  "sidik_raw": "d7236dd2fb8bb20e2ea299ab0e675af133e5c32a5d45ba1e03f11ba561c32542"
 }
