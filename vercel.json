@@ -1,9 +1,8 @@
 {
-  "schedules": {
-    "pembaruan": {
-      "root": ".",
-      "entrypoint": "app",
-      "runtime": "python"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "git": {
+    "deploymentEnabled": {
+      "data-storage": false
     }
   }
 }

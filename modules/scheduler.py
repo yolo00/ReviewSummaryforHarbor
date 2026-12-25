@@ -8,6 +8,9 @@ Training model TIDAK ikut: model dilatih manual.
 
 Cara pakai
 ----------
+Otomatis di server: GitHub Actions memakai modules/github_scheduler.py
+(lihat SCHEDULER.md). Cara di bawah ini untuk komputer sendiri.
+
 A. Di dalam aplikasi web (thread latar belakang), pada app.py:
 
         from modules.scheduler import mulai_penjadwalan
@@ -28,6 +31,7 @@ Status disimpan di data/scheduler_state.json, sehingga jadwal tidak
 hilang saat aplikasi dimatikan atau dimulai ulang.
 """
 import argparse
+import hashlib
 import json
 import logging
 import os
@@ -95,7 +99,7 @@ def _belum_pernah_jalan():
         _parse_waktu(state.get("terakhir_percobaan")) is None
 
 
-def _sudah_waktunya(sekarang=None, state=None):
+def _sudah_waktunya(sekarang=None, state=None, toleransi=timedelta(0)):
     """True bila pembaruan sudah jatuh tempo.
 
     - Belum pernah jalan                       -> True
@@ -110,7 +114,7 @@ def _sudah_waktunya(sekarang=None, state=None):
 
     if terakhir is None and percobaan is None:
         return True
-    if terakhir is not None and sekarang - terakhir < timedelta(days=INTERVAL_HARI):
+    if terakhir is not None and sekarang - terakhir < timedelta(days=INTERVAL_HARI) - toleransi:
         return False
     if percobaan is not None and sekarang - percobaan < timedelta(hours=JEDA_ULANG_JAM):
         return False
@@ -177,13 +181,25 @@ def _hitung_ulasan(path_csv):
         return 0
 
 
+def _sidik(path):
+    try:
+        with open(path, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except FileNotFoundError:
+        return ""
+
+
 def _perlu_diproses(ulasan_baru):
-    """Proses bila ada ulasan baru, atau hasil analisis lebih tua dari data mentah
+    """Proses bila ada ulasan baru, atau data mentah belum selesai dianalisis
     (mis. pembaruan sebelumnya gagal setelah scraping berhasil)."""
     if ulasan_baru > 0:
         return True
     if not os.path.exists(PREDICTED_CSV_PATH) or not os.path.exists(RAW_CSV_PATH):
         return True
+    # Sidik isi dipakai bila ada: waktu ubah berkas tidak bermakna setelah git checkout.
+    sidik = _baca_state().get("sidik_raw")
+    if sidik:
+        return sidik != _sidik(RAW_CSV_PATH)
     return os.path.getmtime(RAW_CSV_PATH) > os.path.getmtime(PREDICTED_CSV_PATH)
 
 
@@ -196,6 +212,8 @@ def _proses_pembaruan():
     """Jalankan scraping, preprocessing, analisis. Return (berhasil, pesan, ulasan_baru)."""
     run_scraper, run_preprocessing_job, run_analysis_job = _muat_pipeline()
     sebelum = _hitung_ulasan(RAW_CSV_PATH)
+    if not _baca_state().get("sidik_raw") and not _perlu_diproses(0):
+        _simpan_state(sidik_raw=_sidik(RAW_CSV_PATH))  # hasil analisis yang ada masih berlaku
 
     log.info("[1/3] Scraping ulasan terbaru...")
     try:
@@ -215,6 +233,7 @@ def _proses_pembaruan():
         return True, "Tidak ada ulasan baru, tidak ada pembaruan.", 0
 
     log.info("[2/3] Preprocessing...")
+    _simpan_state(sidik_raw="belum-dianalisis")  # tetap begini bila tahap berikut gagal
     berhasil, pesan = run_preprocessing_job()
     if not berhasil:
         return False, f"Preprocessing gagal: {pesan}", ulasan_baru
@@ -223,6 +242,7 @@ def _proses_pembaruan():
     berhasil, pesan = run_analysis_job()
     if not berhasil:
         return False, f"Analisis gagal: {pesan}", ulasan_baru
+    _simpan_state(sidik_raw=_sidik(RAW_CSV_PATH))
 
     return True, f"Pembaruan selesai: {ulasan_baru} ulasan baru. {pesan}", ulasan_baru
 

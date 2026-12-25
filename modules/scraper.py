@@ -169,7 +169,7 @@ def _is_date_line(line):
         return True
     if re.search(r"\d{1,2}\s+(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember|jan|feb|mar|apr|jun|jul|agu|agt|sep|okt|nov|des)\s+\d{4}", l):
         return True
-    if re.search(r"\d+\s+(minute|hour|day|week|month|year)s?\s+ago", l):
+    if re.search(r"(\d+|\ban?)\s+(minute|hour|day|week|month|year)s?\s+ago", l):
         return True
     keys = ("menit lalu", "jam lalu", "hari lalu", "minggu lalu", "bulan lalu", "tahun lalu",
             "hari yang lalu", "minggu yang lalu", "bulan yang lalu", "tahun yang lalu",
@@ -182,6 +182,8 @@ def init_driver():
     if remote_url:
         options = ChromeOptions()
         options.add_argument("--headless=new")
+        options.add_argument("--lang=id-ID")
+        options.add_argument("--accept-lang=id-ID")
         return webdriver.Remote(command_executor=remote_url, options=options)
     if os.environ.get("VERCEL") == "1":
         raise RuntimeError("SELENIUM_REMOTE_URL belum diatur untuk browser jarak jauh.")
@@ -196,6 +198,10 @@ def init_driver():
         options.add_argument("--disable-dev-shm-usage")
         options.add_argument("--disable-gpu")
         options.add_argument("--window-size=1920,1080")
+        # Server (mis. GitHub Actions) berbahasa Inggris; samakan dengan data lama.
+        options.add_argument("--lang=id-ID")
+        options.add_argument("--accept-lang=id-ID")
+        prefs["intl.accept_languages"] = "id-ID,id"
         options.add_argument("--disable-blink-features=AutomationControlled")
         options.add_argument(f"--user-data-dir={tempfile.mkdtemp()}")
         options.add_experimental_option("prefs", prefs)

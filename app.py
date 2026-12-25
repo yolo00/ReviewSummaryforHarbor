@@ -1,12 +1,12 @@
+import gzip
 import os
 import threading
 import numpy as np
 import pandas as pd
-from flask import Flask, render_template, jsonify, request, g
+from flask import Flask, render_template, jsonify, request
 from pathlib import Path
 
-from cloud_scheduler import is_vercel_production, read_dashboard_files, run_scheduled_update
-
+from modules import data_store
 from modules.scraper import run_scraper
 from modules.preprocessing import run_preprocessing_job
 from modules.train_model2 import train_svm_model, EVAL_PATH, TERMS_PATH
@@ -28,23 +28,11 @@ PROCESSED_CANDIDATES = [
 ]
 
 def _resolve_data_path(candidates):
-    if is_vercel_production():
-        if 'scheduler_files' not in g:
-            g.scheduler_files = read_dashboard_files()
-        for candidate in candidates:
-            key = Path(candidate).as_posix()
-            if key in g.scheduler_files:
-                import tempfile
-                if 'scheduler_directory' not in g:
-                    g.scheduler_directory = tempfile.TemporaryDirectory()
-                path = Path(g.scheduler_directory.name) / key
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_bytes(g.scheduler_files[key])
-                return str(path)
-            if os.path.exists(candidate):
-                return candidate
-    for path in candidates:
-        if os.path.exists(path): return path
+    for candidate in candidates:
+        if data_store.aktif():  # di Vercel: utamakan data terbaru dari branch data-storage
+            remote = data_store.ambil(Path(candidate).as_posix())
+            if remote: return remote
+        if os.path.exists(candidate): return candidate
     return None
 
 def resolve_raw_path():
@@ -52,12 +40,6 @@ def resolve_raw_path():
 
 def resolve_processed_path():
     return _resolve_data_path(PROCESSED_CANDIDATES)
-
-@app.teardown_appcontext
-def _cleanup_scheduler_directory(_exception):
-    directory = g.pop('scheduler_directory', None)
-    if directory is not None:
-        directory.cleanup()
 
 STATUS_LOCK = threading.Lock()
 PROCESS_STATUS = {
@@ -81,8 +63,8 @@ def update_status_callback(msg):
     with STATUS_LOCK: PROCESS_STATUS["scraping"]["message"] = msg
 
 def _run_in_background(name, start_msg, job_fn, success_message):
-    if is_vercel_production():
-        return jsonify({"status": "error", "message": "Proses manual latar belakang tidak tersedia di Vercel. Gunakan penjadwalan terkelola."}), 503
+    if os.environ.get("VERCEL") == "1":
+        return jsonify({"status": "error", "message": "Proses manual tidak tersedia di Vercel. Data diperbarui otomatis oleh GitHub Actions."}), 503
     if not try_start_process(name, start_msg):
         return jsonify({"status": "error", "message": f"Proses {name} sedang berjalan..."}), 400
     def worker():
@@ -222,8 +204,19 @@ def get_data():
         else:
             result["processed"], result["processed_error"] = [], "CSV processed tidak ditemukan."
 
-    result["data"] = result.get("processed") or result.get("raw") or []
     return jsonify(result)
+
+@app.after_request
+def _kompres_json(response):
+    """CSV dikirim sebagai JSON berukuran beberapa MB, sedangkan Vercel membatasi respons 4,5 MB."""
+    if (response.mimetype == "application/json" and not response.direct_passthrough
+            and "Content-Encoding" not in response.headers
+            and request.accept_encodings["gzip"]
+            and (response.content_length or 0) > 100_000):
+        response.set_data(gzip.compress(response.get_data(), compresslevel=6))
+        response.headers["Content-Encoding"] = "gzip"
+        response.vary.add("Accept-Encoding")
+    return response
 
 _analyzer = None
 _analyzer_key = None
@@ -355,19 +348,6 @@ def get_wordcloud():
         })
     except Exception as e:
         return jsonify({"status": "error", "message": f"Gagal membuat word cloud: {e}"}), 500
-
-# Vercel mendaftarkan fungsi ini saat deployment. Flask lokal tidak memulai thread.
-if os.environ.get("VERCEL") == "1":
-    from datetime import timedelta
-    from vercel.schedules import Cron, schedule
-
-    @schedule(cron=Cron(minute="*/15"), name="pembaruan-ulasan", max_duration=timedelta(seconds=300))
-    def pembaruan_ulasan_terjadwal():
-        if not is_vercel_production():
-            return
-        berhasil, pesan = run_scheduled_update()
-        if not berhasil:
-            raise RuntimeError(pesan)
 
 if __name__ == "__main__":
     debug = os.environ.get("FLASK_DEBUG", "0") == "1"

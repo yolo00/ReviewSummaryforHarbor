@@ -1,7 +1,7 @@
 flask
 pandas
 numpy
-scikit-learn
+scikit-learn==1.9.1   # harus sama dengan versi saat model .pkl dilatih
 joblib
 matplotlib
 seaborn
@@ -11,5 +11,3 @@ Sastrawi
 deep-translator
 langdetect
 emoji
-vercel-schedules
-psycopg[binary]

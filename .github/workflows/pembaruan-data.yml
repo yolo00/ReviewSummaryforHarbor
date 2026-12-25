@@ -1,0 +1,73 @@
+name: Pembaruan data ulasan
+
+on:
+  schedule:
+    # Diperiksa tiap hari pukul 01.17 WIB (18.17 UTC). Pipeline hanya berjalan bila
+    # sudah 3 hari sejak keberhasilan terakhir (lihat modules/github_scheduler.py).
+    - cron: "17 18 * * *"
+  workflow_dispatch:
+    inputs:
+      paksa:
+        description: "Jalankan sekarang tanpa menunggu 3 hari"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pembaruan-data
+  cancel-in-progress: false
+
+env:
+  DATA_DIR: .data-storage
+  TZ: Asia/Jakarta
+  LANGUAGE: id_ID   # Google Maps tampil berbahasa Indonesia, sama seperti data lama
+  PYTHONUTF8: "1"
+
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Ambil kode (main)
+        uses: actions/checkout@v7
+
+      - name: Ambil data (data-storage)
+        uses: actions/checkout@v7
+        with:
+          ref: data-storage
+          path: ${{ env.DATA_DIR }}
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Pasang dependensi
+        run: pip install -r requirements.txt
+
+      - name: Pulihkan data terakhir
+        id: pulihkan
+        run: python -m modules.github_scheduler pulihkan --data-dir "$DATA_DIR"
+
+      - name: Jalankan pipeline bila sudah waktunya
+        id: jalankan
+        run: python -m modules.github_scheduler jalankan ${{ inputs.paksa && '--paksa' || '' }}
+
+      # Tetap commit walau pipeline gagal, agar status, log, dan hasil scraping tidak hilang.
+      - name: Commit hasil ke data-storage
+        if: always() && steps.pulihkan.outcome == 'success' && steps.jalankan.outcome != 'skipped'
+        run: |
+          python -m modules.github_scheduler simpan --data-dir "$DATA_DIR"
+          cd "$DATA_DIR"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f -- data vercel.json
+          if git diff --cached --quiet; then
+            echo "Tidak ada perubahan data."
+            exit 0
+          fi
+          git commit -m "data: pembaruan pipeline $(date '+%Y-%m-%d %H:%M') WIB"
+          git pull --rebase origin data-storage
+          git push origin HEAD:data-storage
