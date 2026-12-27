@@ -1166,3 +1166,15 @@ p { margin-top: 0; }
         scroll-behavior: auto !important;
     }
 }
+
+/* Toggle mode heatmap: samakan warna outline Bootstrap dengan warna brand */
+.heatmap-toggle .btn-outline-primary {
+    color: var(--primary);
+    border-color: var(--primary);
+}
+.heatmap-toggle .btn-outline-primary:hover,
+.heatmap-toggle .btn-check:checked + .btn-outline-primary {
+    color: #fff;
+    background-color: var(--primary);
+    border-color: var(--primary);
+}

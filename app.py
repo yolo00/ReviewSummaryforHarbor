@@ -318,6 +318,7 @@ def get_charts():
         else:
             charts["wordcloud"] = viz.chart_wordcloud(df, sentiments=sentiments)
             charts["heatmap"] = viz.chart_heatmap(df)
+            charts["heatmap_aspek"] = viz.chart_heatmap_aspek(df)
         return jsonify({
             "status": "success",
             "message": message,

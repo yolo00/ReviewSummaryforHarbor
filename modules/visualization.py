@@ -641,6 +641,50 @@ def chart_heatmap(df):
     if counts.empty:
         return _placeholder("Data terlalu sedikit")
 
+    return _render_composition_heatmap(
+        counts,
+        title="Komposisi Sentimen per Pelabuhan",
+        note="Angka = % ulasan pelabuhan (jumlah ulasan). Skala warna tetap: "
+             "Positif 0-100%, Netral & Negatif 0-50%.",
+    )
+
+
+def chart_heatmap_aspek(df):
+    """
+    Heatmap komposisi sentimen per aspek (baris = aspek, kolom = sentimen).
+
+    PENTING: seperti `chart_aspek_stacked()`, ini BUKAN Aspect-Based Sentiment
+    Analysis. Label yang dihitung adalah sentimen KESELURUHAN ulasan yang
+    menyebut aspek tersebut, dan satu ulasan bisa masuk ke lebih dari satu
+    aspek. Karena itu, jumlah n antar baris bisa melebihi total ulasan.
+    """
+    df = _normalize_sentiment(df)
+    if "final_text" not in df.columns or "_sentimen" not in df.columns:
+        return _placeholder("Data tidak cukup")
+
+    stats = {a: dict.fromkeys(SENTIMENT_ORDER, 0) for a in ASPECT_KEYWORDS}
+    for text, sent in zip(df["final_text"], df["_sentimen"]):
+        if sent not in SENTIMENT_ORDER:
+            continue
+        for aspek in _aspect_hits(text):
+            stats[aspek][sent] += 1
+
+    counts = pd.DataFrame.from_dict(stats, orient="index")[list(SENTIMENT_ORDER)]
+    counts = counts[counts.sum(axis=1) > 0]
+    if counts.empty:
+        return _placeholder("Tidak ada aspek terdeteksi")
+
+    return _render_composition_heatmap(
+        counts,
+        title="Komposisi Sentimen per Aspek",
+        note="Angka = % ulasan yang menyebut aspek (jumlah ulasan). Skala warna tetap: "
+             "Positif 0-100%, Netral & Negatif 0-50%.\n"
+             "Sentimen keseluruhan ulasan (bukan ABSA); satu ulasan bisa masuk >1 aspek.",
+    )
+
+
+def _render_composition_heatmap(counts, title, note):
+    """Gambar heatmap persentase per baris dari tabel jumlah (baris x sentimen)."""
     totals = counts.sum(axis=1).sort_values(ascending=False)
     counts = counts.loc[totals.index]
     pct = counts.div(totals, axis=0) * 100
@@ -673,11 +717,10 @@ def chart_heatmap(df):
     ax.tick_params(axis="both", length=0)
     ax.set_xlabel("")
     ax.set_ylabel("")
-    ax.set_title("Komposisi Sentimen per Pelabuhan", fontsize=13, pad=34)
+    # Catatan dua baris butuh jarak judul yang lebih lebar.
+    ax.set_title(title, fontsize=13, pad=34 + 11 * note.count("\n"))
     ax.text(
-        0.5, 1.03,
-        "Angka = % ulasan pelabuhan (jumlah ulasan). Skala warna tetap: "
-        "Positif 0-100%, Netral & Negatif 0-50%.",
+        0.5, 1.03, note,
         transform=ax.transAxes, ha="center", va="bottom", fontsize=8, color=_MUTED,
     )
     fig.tight_layout()

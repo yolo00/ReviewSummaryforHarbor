@@ -831,6 +831,20 @@ function getWordcloudSentiments() {
         .map(cb => cb.value).join(",");
 }
 
+// Kedua heatmap (per pelabuhan & per aspek) disimpan agar ganti mode tidak perlu fetch ulang.
+let heatmapImages = null;
+
+function showHeatmap() {
+    if (!heatmapImages) return; // data belum dimuat
+    const mode = document.querySelector('input[name="heatmapMode"]:checked');
+    setChartImage("imgHeatmap", heatmapImages[mode ? mode.value : "pelabuhan"]);
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll('input[name="heatmapMode"]')
+        .forEach(radio => radio.addEventListener("change", showHeatmap));
+});
+
 function setChartImage(id, base64) {
     const imgEl = document.getElementById(id);
     if (!imgEl) return;
@@ -880,7 +894,6 @@ async function refreshChartsFromPython(ports, from, to) {
 
         const mapping = {
             "imgWordcloud": data.charts && data.charts.wordcloud,
-            "imgHeatmap":   data.charts && data.charts.heatmap,
             "imgConfusion": data.charts && data.charts.confusion_matrix
         };
 
@@ -888,6 +901,11 @@ async function refreshChartsFromPython(ports, from, to) {
             if (id === "imgWordcloud" && wcSeq !== wordcloudRequestSeq) continue;
             setChartImage(id, base64);
         }
+        heatmapImages = {
+            pelabuhan: data.charts && data.charts.heatmap,
+            aspek:     data.charts && data.charts.heatmap_aspek
+        };
+        showHeatmap();
     } catch (err) {
         if (mySeq !== chartRequestSeq) return;
         console.error("Gagal memuat grafik Python:", err);
