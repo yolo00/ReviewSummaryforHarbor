@@ -194,7 +194,12 @@ def get_data():
             try:
                 df_proc = pd.read_csv(proc_path).fillna("")
                 df_proc = apply_data_filters(df_proc, ports, from_date, to_date)
-                result["processed"] = df_records(df_proc)
+                records = df_records(df_proc)
+                # Aspek dihitung di server agar tren per aspek memakai aturan yang sama dengan heatmap.
+                from modules.visualization import daftar_aspek
+                for rec in records:
+                    rec["aspek"] = daftar_aspek(rec.get("final_text"))
+                result["processed"] = records
                 result["processed_meta"] = {"source": os.path.basename(proc_path), "count": int(len(df_proc))}
                 if "sentiment" not in df_proc.columns and "sentimen" not in df_proc.columns:
                     result["warning"] = "Processed CSV belum memiliki kolom sentimen; jalankan prediksi terlebih dahulu."

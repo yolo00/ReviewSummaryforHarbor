@@ -60,6 +60,8 @@ let chartPopularitas = null;
 let chartRatingVolume = null;
 let chartTrenVolume = null;
 let chartTrenAspek = null;
+let chartTrenSentimen = null;
+let chartTrenSentimenPort = [];
 let chartAspekStacked = null;
 
 /* ============ PALET WARNA ============ */
@@ -207,7 +209,7 @@ function switchPage(pageId, element) {
     }
 
     if (pageId === 'popularitas') { renderChartPopularitas(); renderChartRatingVolume(); }
-    if (pageId === 'tren')        { renderChartTrenVolume(); renderChartTrenAspek(); }
+    if (pageId === 'tren')        { renderChartTrenVolume(); renderChartTrenSentimen(); renderChartTrenAspek(); }
     if (pageId === 'aspek')       { renderChartAspekStacked(); }
     // Skor evaluasi (evaluation.json) dimuat sekali saat halaman Sentimen & Evaluasi dibuka
     if (pageId === 'sentimen')    { loadEvaluation(); }
@@ -381,6 +383,7 @@ function applyFiltersToData() {
     try { renderChartPopularitas(); } catch (e) { console.error("Error Popularitas:", e); }
     try { renderChartRatingVolume(); } catch (e) { console.error("Error Rating:", e); }
     try { renderChartTrenVolume(); } catch (e) { console.error("Error Tren Volume:", e); }
+    try { renderChartTrenSentimen(); } catch (e) { console.error("Error Tren Sentimen:", e); }
     try { renderChartTrenAspek(); } catch (e) { console.error("Error Tren Aspek:", e); }
     try { renderChartAspekStacked(); } catch (e) { console.error("Error Aspek Stacked:", e); }
 
@@ -582,168 +585,213 @@ function renderChartRatingVolume() {
     });
 }
 
+/* ---- Grafik tren (UC-04 & UC-05) ---- */
+const TREN_MIN_BULAN = 2; // satu titik belum membentuk tren
+const SENTIMEN_TREN = [
+    { key: "POSITIF", label: "Positif", color: COLORS.positif },
+    { key: "NETRAL",  label: "Netral",  color: COLORS.netral },
+    { key: "NEGATIF", label: "Negatif", color: COLORS.negatif }
+];
+
+function getReviewMonth(row) {
+    const d = getReviewDateISO(row);
+    return d ? d.substring(0, 7) : null;
+}
+
+function uniqueMonths(rows) {
+    return Array.from(new Set(rows.map(r => r.bulan))).sort();
+}
+
+// UC-04 alternatif 2a & 3a: tampilkan pesan sebagai ganti grafik. Return true bila grafik boleh digambar.
+function cekDataTren(canvas, months) {
+    const box = canvas.closest('.chart-container');
+    const msg = box.nextElementSibling;
+    let pesan = "";
+    if (months.length === 0) pesan = "Tidak ada data untuk filter ini.";
+    else if (months.length < TREN_MIN_BULAN) {
+        pesan = `Data terlalu sedikit untuk membentuk tren: hanya ada ulasan pada bulan ${months[0]}. `
+              + `Dibutuhkan minimal ${TREN_MIN_BULAN} bulan berbeda.`;
+    }
+    box.classList.toggle('d-none', !!pesan);
+    msg.classList.toggle('d-none', !pesan);
+    msg.textContent = pesan;
+    return !pesan;
+}
+
+function trenDataset(label, data, color, fill = false) {
+    return {
+        label, data, fill,
+        borderColor: color,
+        backgroundColor: color + '22',
+        tension: 0.4,
+        cubicInterpolationMode: 'monotone', // kurva tidak turun di bawah nol
+        borderWidth: 3,
+        pointRadius: 4,
+        pointHoverRadius: 7,
+        pointBackgroundColor: color,
+        pointBorderColor: '#fff',
+        pointBorderWidth: 2
+    };
+}
+
+function sentimenDatasets(rows, months) {
+    return SENTIMEN_TREN.map(s => trenDataset(
+        s.label,
+        months.map(m => rows.filter(r => r.bulan === m && r.sentimen === s.key).length),
+        s.color
+    ));
+}
+
+function buatGrafikTren(canvas, months, datasets, yMax) {
+    return new Chart(canvas, {
+        type: 'line',
+        data: { labels: months, datasets },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: {
+                    position: 'top',
+                    labels: {
+                        font: { family: 'Inter', size: 12, weight: '600' },
+                        usePointStyle: true,
+                        pointStyle: 'circle',
+                        padding: 14
+                    }
+                },
+                tooltip: {
+                    backgroundColor: COLORS.primary,
+                    padding: 12,
+                    cornerRadius: 8,
+                    titleFont: { family: 'Inter', weight: '700' },
+                    bodyFont:  { family: 'Inter' }
+                }
+            },
+            scales: {
+                x: {
+                    ticks: { font: { family: 'Inter', size: 11 } },
+                    grid: { display: false }
+                },
+                y: {
+                    beginAtZero: true,
+                    suggestedMax: yMax,
+                    ticks: { font: { family: 'Inter', size: 11 }, precision: 0 },
+                    grid: { color: 'rgba(13, 71, 161, 0.08)' }
+                }
+            }
+        }
+    });
+}
+
 function renderChartTrenVolume() {
     const ctx = document.getElementById('chartTrenVolume');
     if (!ctx) return;
 
-    const dataToUse = rawReviewData;
-    const months = {};
-    const portsFound = new Set();
-
-    dataToUse.forEach(r => {
-        const d = getReviewDateISO(r);
-        const p = getPortName(r);
-        if (d && p) {
-            const m = d.substring(0, 7);
-            if (!months[m]) months[m] = {};
-            months[m][p] = (months[m][p] || 0) + 1;
-            portsFound.add(p);
-        }
-    });
-
-    const sortedMonths = Object.keys(months).sort();
-
-    const datasets = Array.from(portsFound).map(portName => {
-        const color = getColorForPort(portName);
-        const portData = sortedMonths.map(m => (months[m][portName] || 0));
-        return {
-            label: portName,
-            data: portData,
-            borderColor: color,
-            backgroundColor: color + '22',
-            tension: 0.4,
-            borderWidth: 3,
-            pointRadius: 4,
-            pointHoverRadius: 7,
-            pointBackgroundColor: color,
-            pointBorderColor: '#fff',
-            pointBorderWidth: 2,
-            fill: portsFound.size === 1
-        };
-    });
+    const rows = rawReviewData
+        .map(r => ({ bulan: getReviewMonth(r), port: getPortName(r) }))
+        .filter(r => r.bulan && r.port);
+    const months = uniqueMonths(rows);
+    const ports = Array.from(new Set(rows.map(r => r.port)));
 
     if (chartTrenVolume) chartTrenVolume.destroy();
-    chartTrenVolume = new Chart(ctx, {
-        type: 'line',
-        data: { labels: sortedMonths, datasets: datasets },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    position: 'top',
-                    labels: {
-                        font: { family: 'Inter', size: 12, weight: '600' },
-                        usePointStyle: true,
-                        pointStyle: 'circle',
-                        padding: 14
-                    }
-                },
-                tooltip: {
-                    backgroundColor: COLORS.primary,
-                    padding: 12,
-                    cornerRadius: 8,
-                    titleFont: { family: 'Inter', weight: '700' },
-                    bodyFont:  { family: 'Inter' }
-                }
-            },
-            scales: {
-                x: {
-                    ticks: { font: { family: 'Inter', size: 11 } },
-                    grid: { display: false }
-                },
-                y: {
-                    beginAtZero: true,
-                    ticks: { font: { family: 'Inter', size: 11 }, precision: 0 },
-                    grid: { color: 'rgba(13, 71, 161, 0.08)' }
-                }
-            }
-        }
+    chartTrenVolume = null;
+    if (!cekDataTren(ctx, months)) return;
+
+    const datasets = ports.map(port => trenDataset(
+        port,
+        months.map(m => rows.filter(r => r.bulan === m && r.port === port).length),
+        getColorForPort(port),
+        ports.length === 1
+    ));
+    chartTrenVolume = buatGrafikTren(ctx, months, datasets);
+}
+
+// FR-19 / UC-04: tren sentimen gabungan, plus satu grafik per pelabuhan bila ada lebih dari satu.
+function renderChartTrenSentimen() {
+    const ctx = document.getElementById('chartTrenSentimen');
+    const grid = document.getElementById('trenSentimenPelabuhan');
+    if (!ctx || !grid) return;
+
+    const rows = processedReviewData
+        .map(r => ({ bulan: getReviewMonth(r), port: getPortName(r), sentimen: getSentiment(r) }))
+        .filter(r => r.bulan && SENTIMEN_TREN.some(s => s.key === r.sentimen));
+    const months = uniqueMonths(rows);
+    const ports = Array.from(new Set(rows.map(r => r.port))).sort();
+
+    if (chartTrenSentimen) chartTrenSentimen.destroy();
+    chartTrenSentimen = null;
+    chartTrenSentimenPort.forEach(c => c.destroy());
+    chartTrenSentimenPort = [];
+    grid.innerHTML = "";
+
+    document.getElementById('judulTrenSentimen').textContent = "Tren Sentimen Per Bulan"
+        + (ports.length > 1 ? " (Gabungan)" : ports.length === 1 ? ` - ${ports[0]}` : "");
+
+    if (!cekDataTren(ctx, months)) return;
+    chartTrenSentimen = buatGrafikTren(ctx, months, sentimenDatasets(rows, months));
+
+    if (ports.length < 2) return;
+
+    // Skala sumbu Y disamakan agar antarpelabuhan bisa dibandingkan langsung.
+    const perSel = {};
+    rows.forEach(r => {
+        const k = `${r.port}|${r.bulan}|${r.sentimen}`;
+        perSel[k] = (perSel[k] || 0) + 1;
+    });
+    const yMax = Math.max(...Object.values(perSel));
+
+    ports.forEach(port => {
+        const col = document.createElement('div');
+        col.className = "col-12 col-xl-6";
+        col.innerHTML = `
+            <p class="fw-bold small mb-1" style="color: var(--primary);">${escapeHtml(port)}</p>
+            <div class="chart-container chart-container-sm"><canvas></canvas></div>
+            <p class="text-muted small text-center py-5 mb-0 d-none"></p>`;
+        grid.appendChild(col);
+
+        const canvas = col.querySelector('canvas');
+        const portRows = rows.filter(r => r.port === port);
+        if (!cekDataTren(canvas, uniqueMonths(portRows))) return;
+        // Sumbu bulan mengikuti gabungan agar posisi waktunya sejajar antargrafik.
+        chartTrenSentimenPort.push(buatGrafikTren(canvas, months, sentimenDatasets(portRows, months), yMax));
     });
 }
 
+// UC-05 langkah 4: tren sentimen untuk aspek yang dipilih.
 function renderChartTrenAspek() {
     const ctx = document.getElementById('chartTrenAspek');
-    if (!ctx) return;
+    const select = document.getElementById('selectAspekTren');
+    if (!ctx || !select) return;
 
-    const ASPEK_UTAMA = ["Kebersihan", "Pelayanan", "Antrian & Waktu Tunggu"];
-    const colors = [COLORS.primary, COLORS.positif, COLORS.netral];
-    const months = {};
-    const dataToUse = processedReviewData;
+    const jumlah = {};
+    processedReviewData.forEach(r => (r.aspek || []).forEach(a => jumlah[a] = (jumlah[a] || 0) + 1));
 
-    dataToUse.forEach(r => {
-        const d = getReviewDateISO(r);
-        if (!d) return;
-        const m = d.substring(0, 7);
+    // Pilihan pengguna dipertahankan saat filter berubah, walau aspeknya jadi kosong.
+    const dipilih = select.value;
+    const daftar = Object.keys(jumlah).sort((a, b) => jumlah[b] - jumlah[a]);
+    if (dipilih && !jumlah[dipilih]) daftar.push(dipilih);
+    select.innerHTML = daftar
+        .map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)} (${jumlah[a] || 0} ulasan)</option>`)
+        .join("");
+    if (dipilih) select.value = dipilih;
 
-        if (!months[m]) {
-            months[m] = {};
-            ASPEK_UTAMA.forEach(a => months[m][a] = 0);
-        }
-
-        const text = (r.review || r.final_text || "").toLowerCase();
-        ASPEK_UTAMA.forEach(a => {
-            if (ASPECT_KEYWORDS[a] && ASPECT_KEYWORDS[a].some(kw => text.includes(kw))) {
-                months[m][a]++;
-            }
-        });
-    });
-
-    const sorted = Object.keys(months).sort();
-    const datasets = ASPEK_UTAMA.map((a, i) => ({
-        label: a,
-        data: sorted.map(m => months[m][a]),
-        borderColor: colors[i],
-        backgroundColor: colors[i] + '22',
-        tension: 0.4,
-        borderWidth: 3,
-        pointRadius: 4,
-        pointHoverRadius: 7,
-        pointBackgroundColor: colors[i],
-        pointBorderColor: '#fff',
-        pointBorderWidth: 2,
-        fill: false
-    }));
+    const rows = processedReviewData
+        .filter(r => (r.aspek || []).includes(select.value))
+        .map(r => ({ bulan: getReviewMonth(r), sentimen: getSentiment(r) }))
+        .filter(r => r.bulan && SENTIMEN_TREN.some(s => s.key === r.sentimen));
+    const months = uniqueMonths(rows);
 
     if (chartTrenAspek) chartTrenAspek.destroy();
-    chartTrenAspek = new Chart(ctx, {
-        type: 'line',
-        data: { labels: sorted, datasets: datasets },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: {
-                    position: 'top',
-                    labels: {
-                        font: { family: 'Inter', size: 12, weight: '600' },
-                        usePointStyle: true,
-                        pointStyle: 'circle',
-                        padding: 14
-                    }
-                },
-                tooltip: {
-                    backgroundColor: COLORS.primary,
-                    padding: 12,
-                    cornerRadius: 8,
-                    titleFont: { family: 'Inter', weight: '700' },
-                    bodyFont:  { family: 'Inter' }
-                }
-            },
-            scales: {
-                x: {
-                    ticks: { font: { family: 'Inter', size: 11 } },
-                    grid: { display: false }
-                },
-                y: {
-                    beginAtZero: true,
-                    ticks: { font: { family: 'Inter', size: 11 }, precision: 0 },
-                    grid: { color: 'rgba(13, 71, 161, 0.08)' }
-                }
-            }
-        }
-    });
+    chartTrenAspek = null;
+    if (!cekDataTren(ctx, months)) return;
+    chartTrenAspek = buatGrafikTren(ctx, months, sentimenDatasets(rows, months));
 }
+
+document.addEventListener("DOMContentLoaded", () => {
+    const select = document.getElementById('selectAspekTren');
+    if (select) select.addEventListener('change', renderChartTrenAspek);
+});
 
 function renderChartAspekStacked() {
     const ctx = document.getElementById('chartAspekStacked');
@@ -954,7 +1002,7 @@ function renderFilteredData(processedList, rawList) {
     tbody.innerHTML = "";
 
     if (!processedList || processedList.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted">Tidak ada data teks untuk ditampilkan.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">Tidak ada data teks untuk ditampilkan.</td></tr>`;
         updateSummaryCounts(0, 0, 0, 0, 0);
         renderNegativeReviews([]);
         renderAspectAnalysis([]);
@@ -975,6 +1023,7 @@ function renderFilteredData(processedList, rawList) {
             <td>${index + 1}</td>
             <td><span class="fw-bold" style="color: var(--primary);">${escapeHtml(getPortName(row))}</span></td>
             <td><small class="text-muted">${escapeHtml(row.tanggal_estimasi || row.tanggal || "-")}</small></td>
+            <td class="text-nowrap"><span class="rating-badge">${escapeHtml(row.rating || "-")} <i class="fa-solid fa-star"></i></span></td>
             <td>${escapeHtml(row.review || row.final_text || "-")}</td>
             <td><span class="badge ${badgeClass}">${rawSentiment || "BELUM"}</span></td>
         `;

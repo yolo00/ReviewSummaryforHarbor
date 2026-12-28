@@ -116,6 +116,12 @@ def _aspect_hits(text):
     return {a for a, pat in ASPECT_PATTERNS.items() if pat.search(text)}
 
 
+def daftar_aspek(text):
+    """Aspek pada satu teks, urut sesuai ASPECT_KEYWORDS (dipakai /get-data)."""
+    hits = _aspect_hits(text)
+    return [a for a in ASPECT_KEYWORDS if a in hits]
+
+
 def audit_aspect_coverage(df, sample_missing=8, sample_hits=3):
     """
     Audit keyword aspek terhadap `final_text`.

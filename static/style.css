@@ -818,6 +818,7 @@ p { margin-top: 0; }
    CHART CONTAINER
    ========================================================= */
 .chart-container { height: 350px; }
+.chart-container-sm { height: 240px; }
 
 /* =========================================================
    SKOR EVALUASI MODEL

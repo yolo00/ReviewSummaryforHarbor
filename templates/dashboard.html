@@ -297,7 +297,7 @@
                                 <table class="table table-hover align-middle mb-0">
                                     <thead class="table-light sticky-top">
                                         <tr>
-                                            <th>#</th><th>Pelabuhan</th><th>Tanggal</th><th>Ulasan</th><th>Sentimen</th>
+                                            <th>#</th><th>Pelabuhan</th><th>Tanggal</th><th>Bintang</th><th>Ulasan</th><th>Sentimen</th>
                                         </tr>
                                     </thead>
                                     <tbody id="tableBody"></tbody>
@@ -334,19 +334,41 @@
             <div id="page-tren" class="app-page d-none">
                 <div class="mb-4">
                     <h2 class="fw-800 mb-1">Tren Ulasan</h2>
-                    <p class="text-muted mb-0">Perkembangan jumlah ulasan dan aspek yang sering dibahas.</p>
+                    <p class="text-muted mb-1">Perkembangan jumlah ulasan, sentimen, dan sentimen per aspek.</p>
+                    <p class="text-muted small mb-0">
+                        <i class="fa-solid fa-circle-info me-1"></i>
+                        Tanggal diperkirakan dari label Google Maps (mis. "2 tahun lalu"), sehingga ulasan lama menumpuk
+                        pada bulan pengambilan data. Hanya bulan yang memiliki ulasan yang ditampilkan.
+                    </p>
                 </div>
                 <div class="row g-4">
                     <div class="col-12">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
                             <h6 class="fw-800 mb-3">Tren Volume Ulasan Per Bulan</h6>
                             <div class="chart-container"><canvas id="chartTrenVolume"></canvas></div>
+                            <p class="text-muted small text-center py-5 mb-0 d-none"></p>
                         </div>
                     </div>
                     <div class="col-12">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
-                            <h6 class="fw-800 mb-3">Tren Aspek Dari Waktu Ke Waktu</h6>
+                            <h6 class="fw-800 mb-3" id="judulTrenSentimen">Tren Sentimen Per Bulan</h6>
+                            <div class="chart-container"><canvas id="chartTrenSentimen"></canvas></div>
+                            <p class="text-muted small text-center py-5 mb-0 d-none"></p>
+                            <div id="trenSentimenPelabuhan" class="row g-4 mt-1"></div>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <div class="card border-0 shadow-sm p-4 rounded-4">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                <h6 class="fw-800 mb-0">Tren Sentimen Per Aspek</h6>
+                                <select id="selectAspekTren" class="form-select form-select-sm w-auto" aria-label="Pilih aspek"></select>
+                            </div>
                             <div class="chart-container"><canvas id="chartTrenAspek"></canvas></div>
+                            <p class="text-muted small text-center py-5 mb-0 d-none"></p>
+                            <p class="text-muted small mt-2 mb-0">
+                                <i class="fa-solid fa-circle-info me-1"></i>
+                                Yang dihitung adalah sentimen keseluruhan ulasan yang menyebut aspek (bukan ABSA).
+                            </p>
                         </div>
                     </div>
                 </div>
