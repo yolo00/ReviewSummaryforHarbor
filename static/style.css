@@ -31,6 +31,7 @@
 
     /* Semantic */
     --positif:        #00B809;
+    --positif-text:   #15803D;
     --positif-bg:     #E8F8E9;
     --positif-border: #A7E8AB;
     --netral:         #FFCC00;
@@ -136,6 +137,7 @@ p { margin-top: 0; }
 .text-success   { color: var(--positif)     !important; }
 .text-danger    { color: var(--negatif)     !important; }
 .text-warning   { color: var(--netral-text) !important; }
+#singleResult .text-success { color: var(--positif-text) !important; }
 .text-secondary { color: var(--text-muted)  !important; }
 
 .bg-primary { background-color: var(--primary) !important; }
