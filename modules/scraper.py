@@ -69,9 +69,12 @@ CSV_PATH = os.path.join("data", "raw", "review_pelabuhan(fix).csv")
 SCRAPED_AT_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 CSV_COLUMNS = [
-    "lokasi", "pelabuhan", "nama_reviewer", "rating",
+    "lokasi", "pelabuhan", "rating",
     "tanggal", "tanggal_estimasi", "review", "memiliki_foto", "scraped_at"
 ]
+# Kolom identitas dari versi lama. Tidak lagi diambil maupun disimpan; bila ada di
+# CSV lama, ensure_csv_schema() membuangnya (lihat di bawah).
+LEGACY_IDENTITY_COLUMNS = ["nama_reviewer"]
 
 BULAN_ID = {
     "januari": 1, "februari": 2, "maret": 3, "april": 4, "mei": 5, "juni": 6,
@@ -193,7 +196,10 @@ def init_driver():
     }
     if platform.system() == "Linux":
         options = ChromeOptions()
-        options.add_argument("--headless=new")
+        # HeadlessChrome cenderung diberi "tampilan terbatas" Google Maps (tanpa tab Ulasan).
+        # Bila ada layar (mis. xvfb-run di GitHub Actions), jalankan Chrome biasa.
+        if not os.environ.get("DISPLAY"):
+            options.add_argument("--headless=new")
         options.add_argument("--no-sandbox")
         options.add_argument("--disable-dev-shm-usage")
         options.add_argument("--disable-gpu")
@@ -219,6 +225,44 @@ def init_driver():
         driver = webdriver.Edge(options=options)
     driver.execute_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})")
     return driver
+
+# ============ DIAGNOSA KEGAGALAN ============
+MAKS_DIAGNOSA = 3  # cukup beberapa target pertama; biasanya penyebabnya sama
+INFO_HALAMAN_JS = """
+return {
+    url: location.href,
+    judul: document.title,
+    ua: navigator.userAgent,
+    tab: Array.from(document.querySelectorAll("[role='tab']"), e => e.innerText.trim()),
+    teks: (document.body ? document.body.innerText : '').replace(/\\s+/g, ' ')
+};
+"""
+
+def diagnosa_halaman(driver, nomor):
+    """Catat halaman apa yang sebenarnya diterima browser saat sebuah target gagal.
+
+    Bila SCRAPER_DEBUG_DIR diisi, screenshot dan HTML ikut disimpan di sana.
+    """
+    info = driver.execute_script(INFO_HALAMAN_JS)
+    teks = info["teks"].lower()
+    if "/sorry/" in info["url"]:
+        kondisi = "diblokir Google (CAPTCHA)"
+    elif "consent.google" in info["url"]:
+        kondisi = "halaman persetujuan cookie"
+    elif "limited view" in teks or "tampilan terbatas" in teks:
+        kondisi = "tampilan terbatas Google Maps"
+    else:
+        kondisi = "tidak dikenali"
+    hasil = {"kondisi": kondisi, "judul": info["judul"], "url": info["url"][:200],
+             "headless": "Headless" in info["ua"], "tab": info["tab"], "teks": info["teks"][:300]}
+    print(f"🔎 Diagnosa: {hasil}")
+    folder = os.environ.get("SCRAPER_DEBUG_DIR")
+    if folder:
+        os.makedirs(folder, exist_ok=True)
+        driver.save_screenshot(os.path.join(folder, f"target-{nomor}.png"))
+        with open(os.path.join(folder, f"target-{nomor}.html"), "w", encoding="utf-8") as f:
+            f.write(driver.page_source)
+    return hasil
 
 # ============ CHIP SNAPSHOT & INSPECTION ============
 CHIP_JS = """
@@ -517,18 +561,32 @@ def bersihkan_tanggal(teks_tanggal):
 
 # ============ CSV ============
 def ensure_csv_schema():
+    """Pastikan CSV mentah memakai kolom CSV_COLUMNS, dan buang kolom identitas lama.
+
+    Penting: save_batch() menambah baris dengan mode append tanpa header. Bila CSV
+    lama masih punya kolom ekstra (mis. nama_reviewer), baris baru akan bergeser
+    kolomnya; karena itu kolom lama harus dibuang SEBELUM scraping menulis apa pun.
+    """
     if not os.path.exists(CSV_PATH):
         return True
     try:
-        df = pd.read_csv(CSV_PATH)
-        if set(CSV_COLUMNS).issubset(df.columns):
+        # dtype=str + keep_default_na=False: isi sel dibaca apa adanya. Tanpa ini,
+        # ulasan yang isinya persis "NA", "None" atau "null" terbaca sebagai kosong
+        # dan hilang saat file ditulis ulang.
+        df = pd.read_csv(CSV_PATH, dtype=str, keep_default_na=False, encoding="utf-8-sig")
+        legacy = [c for c in LEGACY_IDENTITY_COLUMNS if c in df.columns]
+        if not legacy and set(CSV_COLUMNS).issubset(df.columns):
             return True
+        if legacy:
+            print(f"🔒 Membuang kolom identitas lama dari CSV: {', '.join(legacy)}")
         print("🔧 Migrasi skema CSV...")
         for col in CSV_COLUMNS:
             if col not in df.columns:
-                df[col] = pd.NA
+                df[col] = ""
         df = df[CSV_COLUMNS]
-        df.to_csv(CSV_PATH, index=False, encoding="utf-8-sig")
+        tmp_path = CSV_PATH + ".tmp"  # tulis dulu ke berkas sementara agar file asli tidak rusak
+        df.to_csv(tmp_path, index=False, encoding="utf-8-sig")
+        os.replace(tmp_path, CSV_PATH)
         print(f"✅ CSV dimigrasi: {len(df)} baris.")
         return True
     except Exception as e:
@@ -908,7 +966,6 @@ def _run_scraper(update_status_callback, info=None):
                                     except Exception:
                                         pass
 
-                                    nama = ""  # nama reviewer tidak diambil lagi (kolom tetap ada, isinya kosong)
                                     rating_text = review.find_element(
                                         By.CSS_SELECTOR, "span.kvMYJc"
                                     ).get_attribute("aria-label")
@@ -962,7 +1019,6 @@ def _run_scraper(update_status_callback, info=None):
                                         batch_data.append({
                                             "lokasi": lokasi,
                                             "pelabuhan": target["nama"],
-                                            "nama_reviewer": nama,
                                             "rating": rating,
                                             "tanggal": tanggal,
                                             "tanggal_estimasi": tanggal_estimasi,
@@ -974,7 +1030,7 @@ def _run_scraper(update_status_callback, info=None):
                                         if stats["new"] <= 10:
                                             preview = final_review_text[:40].replace("\n", " ")
                                             ind_info = f" [{indicator}]" if indicator else ""
-                                            print(f"📸 {nama} | Media: {punya_media}{ind_info} | {preview}...")
+                                            print(f"📸 Media: {punya_media}{ind_info} | {preview}...")
 
                                         if len(batch_data) >= 50:
                                             save_batch(batch_data)
@@ -1022,6 +1078,12 @@ def _run_scraper(update_status_callback, info=None):
                     except Exception as e:
                         stats["failed_targets"].append(target["nama"])
                         print(f"❌ Target gagal: {target['nama']} - {e}")
+                        if len(stats["failed_targets"]) <= MAKS_DIAGNOSA:
+                            try:
+                                hasil = diagnosa_halaman(driver, len(stats["failed_targets"]))
+                                stats.setdefault("diagnosa", hasil)  # ikut tercatat di run_log.csv
+                            except Exception as err:
+                                print(f"⚠️ Diagnosa gagal: {err}")
                     finally:
                         if batch_data:
                             save_batch(batch_data)
@@ -1041,6 +1103,8 @@ def _run_scraper(update_status_callback, info=None):
             msg += f" ⚠️ Max scroll: {len(stats['max_scroll_reached'])}."
         if stats["failed_targets"]:
             msg += f" ❌ Gagal: {len(stats['failed_targets'])}."
+        if stats.get("diagnosa"):
+            msg += f" Penyebab pertama: {stats['diagnosa']['kondisi']}."
         msg += f"\n📁 Output: {CSV_PATH}"
 
         success = (

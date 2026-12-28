@@ -22,6 +22,12 @@ GitHub Actions (tiap hari memeriksa, menjalankan tiap 3 hari)
 GitHub → **Actions** → **Pembaruan data ulasan** → **Run workflow**. Centang `paksa`
 untuk menjalankan tanpa menunggu 3 hari.
 
+## Bila scraping gagal
+
+- `data/run_log.csv` di `data-storage` mencatat `diagnosa` target gagal pertama.
+- Halaman run di tab Actions menyediakan artifact `debug-scraper` berisi screenshot dan HTML.
+- Di runner, Chrome berjalan di layar virtual (`xvfb-run`), bukan headless.
+
 ## Perilaku jadwal
 
 - Cron berjalan pukul 01.17 WIB. GitHub dapat menundanya.

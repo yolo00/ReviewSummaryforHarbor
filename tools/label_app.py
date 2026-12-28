@@ -17,9 +17,12 @@ Input : data/processed/review_predicted(fix).csv (fallback: review_processed(fix
 Output: data/labeled/review_label.csv dengan kolom id, label, waktu.
         Setiap perubahan label langsung disimpan (ditulis atomik).
 
-id = SHA-1 (12 karakter) dari pelabuhan | nama_reviewer | rating | review, sehingga
-label tetap cocok walaupun urutan baris atau kolom lain di CSV sumber berubah.
-Ulasan yang benar-benar identik diberi akhiran -2, -3, dan seterusnya.
+id = SHA-1 (12 karakter) dari pelabuhan | (slot reviewer, selalu kosong) | rating | review,
+sehingga label tetap cocok walaupun urutan baris atau kolom lain di CSV sumber berubah.
+Nama reviewer TIDAK dipakai sama sekali: ID sama persis ada atau tidaknya kolom
+nama_reviewer di CSV. Ulasan yang identik (pelabuhan, rating, teks) diberi akhiran
+-2, -3, dan seterusnya sesuai urutan baris.
+Rumus ini harus identik dengan _compute_review_ids() di modules/train_model2.py.
 """
 import argparse
 import csv
@@ -88,9 +91,10 @@ class Store:
         for rec in df.to_dict("records"):
             review = (rec.get("review") or "").strip()
             rating = (rec.get("rating") or "").strip()
-            reviewer = (rec.get("nama_reviewer") or "").strip()
             port = (rec.get("pelabuhan") or rec.get("lokasi") or "").strip()
-            key = "|".join([port, reviewer, rating, review])
+            # Slot kedua (dulu nama reviewer) sengaja dibiarkan kosong, bukan dihapus:
+            # label yang sudah tersimpan di review_label.csv dibuat dengan format ini.
+            key = "|".join([port, "", rating, review])
             base = hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
             n = seen.get(base, 0) + 1
             seen[base] = n

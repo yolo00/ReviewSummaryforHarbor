@@ -111,9 +111,10 @@ def _compute_review_ids(df):
     for rec in df.to_dict("records"):
         review = (rec.get("review") or "").strip()
         rating = (rec.get("rating") or "").strip()
-        reviewer = (rec.get("nama_reviewer") or "").strip()
         port = (rec.get("pelabuhan") or rec.get("lokasi") or "").strip()
-        key = "|".join([port, reviewer, rating, review])
+        # Slot kedua (dulu nama reviewer) sengaja kosong, identik dengan label_app.py:
+        # nama_reviewer tidak ikut ID, jadi kolomnya aman dihapus dari CSV.
+        key = "|".join([port, "", rating, review])
         base = hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
         n = seen.get(base, 0) + 1
         seen[base] = n
@@ -395,7 +396,7 @@ def _train_svm_model(
         if unmatched_ids > 0:
             print(
                 f"   ⚠️ {unmatched_ids} ID di review_label.csv tidak ditemukan di dataset "
-                "(pastikan review/rating/pelabuhan/nama_reviewer tidak berubah)."
+                "(pastikan review/rating/pelabuhan tidak berubah)."
             )
 
         if matched_rows == 0:

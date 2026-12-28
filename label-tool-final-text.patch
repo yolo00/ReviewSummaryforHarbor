@@ -1,0 +1,143 @@
+diff --git a/.github/workflows/pembaruan-data.yml b/.github/workflows/pembaruan-data.yml
+index 0e50af9..17f5222 100644
+--- a/.github/workflows/pembaruan-data.yml
++++ b/.github/workflows/pembaruan-data.yml
+@@ -51,9 +51,26 @@ jobs:
+         id: pulihkan
+         run: python -m modules.github_scheduler pulihkan --data-dir "$DATA_DIR"
+ 
++      # Chrome dijalankan di layar virtual, bukan headless (lihat modules/scraper.py).
++      - name: Pasang layar virtual
++        run: command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
++
+       - name: Jalankan pipeline bila sudah waktunya
+         id: jalankan
+-        run: python -m modules.github_scheduler jalankan ${{ inputs.paksa && '--paksa' || '' }}
++        env:
++          SCRAPER_DEBUG_DIR: debug-scraper
++        run: >-
++          xvfb-run -a --server-args="-screen 0 1920x1080x24"
++          python -m modules.github_scheduler jalankan ${{ inputs.paksa && '--paksa' || '' }}
++
++      - name: Unggah screenshot bila scraping bermasalah
++        if: always()
++        uses: actions/upload-artifact@v7
++        with:
++          name: debug-scraper
++          path: debug-scraper/
++          if-no-files-found: ignore
++          retention-days: 7
+ 
+       # Tetap commit walau pipeline gagal, agar status, log, dan hasil scraping tidak hilang.
+       - name: Commit hasil ke data-storage
+diff --git a/.gitignore b/.gitignore
+index 9e11e23..b7d00d2 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -8,3 +8,4 @@ __pycache__/
+ 
+ # checkout branch data-storage saat workflow dicoba secara lokal
+ .data-storage/
++debug-scraper/
+diff --git a/SCHEDULER.md b/SCHEDULER.md
+index 5d0e9a3..0459861 100644
+--- a/SCHEDULER.md
++++ b/SCHEDULER.md
+@@ -22,6 +22,12 @@ GitHub Actions (tiap hari memeriksa, menjalankan tiap 3 hari)
+ GitHub → **Actions** → **Pembaruan data ulasan** → **Run workflow**. Centang `paksa`
+ untuk menjalankan tanpa menunggu 3 hari.
+ 
++## Bila scraping gagal
++
++- `data/run_log.csv` di `data-storage` mencatat `diagnosa` target gagal pertama.
++- Halaman run di tab Actions menyediakan artifact `debug-scraper` berisi screenshot dan HTML.
++- Di runner, Chrome berjalan di layar virtual (`xvfb-run`), bukan headless.
++
+ ## Perilaku jadwal
+ 
+ - Cron berjalan pukul 01.17 WIB. GitHub dapat menundanya.
+diff --git a/modules/scraper.py b/modules/scraper.py
+index 561ea99..d3397b8 100644
+--- a/modules/scraper.py
++++ b/modules/scraper.py
+@@ -193,7 +193,10 @@ def init_driver():
+     }
+     if platform.system() == "Linux":
+         options = ChromeOptions()
+-        options.add_argument("--headless=new")
++        # HeadlessChrome cenderung diberi "tampilan terbatas" Google Maps (tanpa tab Ulasan).
++        # Bila ada layar (mis. xvfb-run di GitHub Actions), jalankan Chrome biasa.
++        if not os.environ.get("DISPLAY"):
++            options.add_argument("--headless=new")
+         options.add_argument("--no-sandbox")
+         options.add_argument("--disable-dev-shm-usage")
+         options.add_argument("--disable-gpu")
+@@ -220,6 +223,44 @@ def init_driver():
+     driver.execute_script("Object.defineProperty(navigator, 'webdriver', {get: () => undefined})")
+     return driver
+ 
++# ============ DIAGNOSA KEGAGALAN ============
++MAKS_DIAGNOSA = 3  # cukup beberapa target pertama; biasanya penyebabnya sama
++INFO_HALAMAN_JS = """
++return {
++    url: location.href,
++    judul: document.title,
++    ua: navigator.userAgent,
++    tab: Array.from(document.querySelectorAll("[role='tab']"), e => e.innerText.trim()),
++    teks: (document.body ? document.body.innerText : '').replace(/\\s+/g, ' ')
++};
++"""
++
++def diagnosa_halaman(driver, nomor):
++    """Catat halaman apa yang sebenarnya diterima browser saat sebuah target gagal.
++
++    Bila SCRAPER_DEBUG_DIR diisi, screenshot dan HTML ikut disimpan di sana.
++    """
++    info = driver.execute_script(INFO_HALAMAN_JS)
++    teks = info["teks"].lower()
++    if "/sorry/" in info["url"]:
++        kondisi = "diblokir Google (CAPTCHA)"
++    elif "consent.google" in info["url"]:
++        kondisi = "halaman persetujuan cookie"
++    elif "limited view" in teks or "tampilan terbatas" in teks:
++        kondisi = "tampilan terbatas Google Maps"
++    else:
++        kondisi = "tidak dikenali"
++    hasil = {"kondisi": kondisi, "judul": info["judul"], "url": info["url"][:200],
++             "headless": "Headless" in info["ua"], "tab": info["tab"], "teks": info["teks"][:300]}
++    print(f"🔎 Diagnosa: {hasil}")
++    folder = os.environ.get("SCRAPER_DEBUG_DIR")
++    if folder:
++        os.makedirs(folder, exist_ok=True)
++        driver.save_screenshot(os.path.join(folder, f"target-{nomor}.png"))
++        with open(os.path.join(folder, f"target-{nomor}.html"), "w", encoding="utf-8") as f:
++            f.write(driver.page_source)
++    return hasil
++
+ # ============ CHIP SNAPSHOT & INSPECTION ============
+ CHIP_JS = """
+ const out = [];
+@@ -1022,6 +1063,12 @@ def _run_scraper(update_status_callback, info=None):
+                     except Exception as e:
+                         stats["failed_targets"].append(target["nama"])
+                         print(f"❌ Target gagal: {target['nama']} - {e}")
++                        if len(stats["failed_targets"]) <= MAKS_DIAGNOSA:
++                            try:
++                                hasil = diagnosa_halaman(driver, len(stats["failed_targets"]))
++                                stats.setdefault("diagnosa", hasil)  # ikut tercatat di run_log.csv
++                            except Exception as err:
++                                print(f"⚠️ Diagnosa gagal: {err}")
+                     finally:
+                         if batch_data:
+                             save_batch(batch_data)
+@@ -1041,6 +1088,8 @@ def _run_scraper(update_status_callback, info=None):
+             msg += f" ⚠️ Max scroll: {len(stats['max_scroll_reached'])}."
+         if stats["failed_targets"]:
+             msg += f" ❌ Gagal: {len(stats['failed_targets'])}."
++        if stats.get("diagnosa"):
++            msg += f" Penyebab pertama: {stats['diagnosa']['kondisi']}."
+         msg += f"\n📁 Output: {CSV_PATH}"
+ 
+         success = (
+
+            

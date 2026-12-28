@@ -8,3 +8,4 @@ __pycache__/
 
 # checkout branch data-storage saat workflow dicoba secara lokal
 .data-storage/
+debug-scraper/

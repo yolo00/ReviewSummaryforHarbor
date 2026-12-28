@@ -51,9 +51,26 @@ jobs:
         id: pulihkan
         run: python -m modules.github_scheduler pulihkan --data-dir "$DATA_DIR"
 
+      # Chrome dijalankan di layar virtual, bukan headless (lihat modules/scraper.py).
+      - name: Pasang layar virtual
+        run: command -v xvfb-run || (sudo apt-get update && sudo apt-get install -y xvfb)
+
       - name: Jalankan pipeline bila sudah waktunya
         id: jalankan
-        run: python -m modules.github_scheduler jalankan ${{ inputs.paksa && '--paksa' || '' }}
+        env:
+          SCRAPER_DEBUG_DIR: debug-scraper
+        run: >-
+          xvfb-run -a --server-args="-screen 0 1920x1080x24"
+          python -m modules.github_scheduler jalankan ${{ inputs.paksa && '--paksa' || '' }}
+
+      - name: Unggah screenshot bila scraping bermasalah
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: debug-scraper
+          path: debug-scraper/
+          if-no-files-found: ignore
+          retention-days: 7
 
       # Tetap commit walau pipeline gagal, agar status, log, dan hasil scraping tidak hilang.
       - name: Commit hasil ke data-storage

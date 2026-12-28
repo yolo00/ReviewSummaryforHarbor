@@ -296,6 +296,12 @@ DROP_REASON_LABELS = {
 }
 
 TEXT_COL = 'review'
+
+# Dedup hanya untuk ulasan yang LEBIH dari DEDUP_MIN_KATA kata. Ulasan pendek
+# ("Bagus", "Good", "Mantap") sering kembar secara wajar karena ditulis orang
+# berbeda, sehingga tidak boleh dibuang. Ulasan panjang yang persis sama (pelabuhan,
+# bintang, tanggal, isi) jauh lebih mencurigakan: kemungkinan spam atau salinan ganda.
+DEDUP_MIN_KATA = 6
 SENTIMENT_COL = 'sentimen'
 
 # [PRIVACY BY DESIGN / DATA MINIMIZATION]
@@ -600,7 +606,7 @@ class TextPreprocessor:
         return self._stem_cache[word]
 
     # ------------------------------------------------------------------
-    # Dedup (Anti-Data Poisoning / Spam Flooding)
+    # Dedup (Anti-Data Poisoning / Spam Flooding) - hanya ulasan > DEDUP_MIN_KATA kata
     # ------------------------------------------------------------------
     def deduplicate_reviews(self, df, text_col=TEXT_COL):
         if df.empty or text_col not in df.columns:
@@ -621,11 +627,16 @@ class TextPreprocessor:
                 .str.replace(r'\s+', ' ', regex=True)
                 .str.strip().str.casefold()
             )
-        mask_keep = ~key_df.duplicated(keep="first")
+        # Hanya ulasan panjang yang dicek. Teks pada satu grup duplikat identik
+        # (sudah dinormalisasi), jadi jumlah katanya pasti sama di seluruh grup.
+        n_kata = key_df[text_col].str.split().str.len()
+        eligible = n_kata > DEDUP_MIN_KATA
+        mask_keep = ~key_df.duplicated(keep="first") | ~eligible
         df = df[mask_keep].copy()
 
         stats = {"before": before, "after": len(df),
-                 "removed": before - len(df), "subset": subset}
+                 "removed": before - len(df), "subset": subset,
+                 "min_kata": DEDUP_MIN_KATA, "dicek": int(eligible.sum())}
         df.attrs["dedup_stats"] = stats
         return df, stats
 
