@@ -1,7 +1,8 @@
 {
-  "terakhir_percobaan": "2026-12-28 05:21:22",
-  "sukses": false,
-  "hasil_terakhir": "Scraping tidak berhasil. Selesai. 0 baru (0 media), 0 sudah ada. ❌ Gagal: 19.",
-  "ulasan_baru": 0,
-  "sidik_raw": "d7236dd2fb8bb20e2ea299ab0e675af133e5c32a5d45ba1e03f11ba561c32542"
+  "terakhir_percobaan": "2026-12-28 12:19:01",
+  "sukses": true,
+  "hasil_terakhir": "Pembaruan selesai: 20 ulasan baru. Analisis selesai! 3111 ulasan berhasil diberi label sentimen. Threshold NETRAL OFF (prediksi asli SVM).",
+  "ulasan_baru": 20,
+  "sidik_raw": "8b8adab83503f0e919f6ab3331f492755a65b96f3ec9ae829683aa6f13d10560",
+  "terakhir_dijalankan": "2026-12-28 12:19:01"
 }
