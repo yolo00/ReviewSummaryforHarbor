@@ -10,6 +10,7 @@
 #   python train_model2.py --linear-only         # hanya uji kernel linear (aman untuk top_terms.json)
 #   python train_model2.py --no-tune             # baseline cepat tanpa GridSearchCV
 #   python train_model2.py --allow-rating-fallback --no-tune
+#   python train_model2.py --use-rating            # eksperimen: rating sebagai fitur input
 import argparse
 import hashlib
 import os
@@ -17,6 +18,7 @@ import os
 import joblib
 import numpy as np
 import pandas as pd
+from sklearn.compose import ColumnTransformer
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics import (
     accuracy_score,
@@ -26,6 +28,7 @@ from sklearn.metrics import (
 )
 from sklearn.model_selection import GridSearchCV, StratifiedKFold, train_test_split
 from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
 from sklearn.svm import SVC
 
 try:
@@ -55,6 +58,7 @@ EVAL_PATH = os.path.join(MODEL_DIR, "evaluation.json")
 TERMS_PATH = os.path.join(MODEL_DIR, "top_terms.json")
 TUNING_CSV_PATH = os.path.join(MODEL_DIR, "tuning_results.csv")
 TOP_N_TERMS = 10
+RATINGS = ["1", "2", "3", "4", "5"]
 
 LABELS = ["NEGATIF", "NETRAL", "POSITIF"]
 
@@ -165,6 +169,17 @@ def _make_sqrt_class_weights(y_train):
     return {str(k): round(float(np.sqrt(max_c / float(v))), 4) for k, v in counts.items()}
 
 
+def _build_features(use_rating, tfidf_params):
+    """Langkah fitur pipeline: TF-IDF saja, atau TF-IDF + one-hot rating."""
+    tfidf = TfidfVectorizer(**tfidf_params)
+    if not use_rating:
+        return ("tfidf", tfidf)
+    return ("fitur", ColumnTransformer([
+        ("tfidf", tfidf, "final_text"),
+        ("rating", OneHotEncoder(categories=[RATINGS], handle_unknown="ignore"), ["rating"]),
+    ]))
+
+
 def _build_param_grid(y_train, grid_mode="standard", linear_only=False):
     sqrt_w = _make_sqrt_class_weights(y_train)
     if grid_mode == "full":
@@ -259,6 +274,7 @@ def train_svm_model(
     cv_splits=5,
     n_jobs=1,
     allow_rating_fallback=False,
+    use_rating=False,
 ):
     """Latih model lalu catat hasilnya ke data/run_log.csv (opsional).
 
@@ -282,6 +298,7 @@ def train_svm_model(
             cv_splits=cv_splits,
             n_jobs=n_jobs,
             allow_rating_fallback=allow_rating_fallback,
+            use_rating=use_rating,
         )
     except BaseException as e:
         if logger:
@@ -306,6 +323,7 @@ def _train_svm_model(
     cv_splits=5,
     n_jobs=1,
     allow_rating_fallback=False,
+    use_rating=False,
 ):
     info = {} if info is None else info
     print("=" * 60)
@@ -313,6 +331,16 @@ def _train_svm_model(
     print("=" * 60)
 
     os.makedirs(MODEL_DIR, exist_ok=True)
+
+    # Eksperimen rating disimpan terpisah agar model & dashboard utama tidak tertimpa.
+    suffix = "_rating" if use_rating else ""
+    model_path = MODEL_PATH.replace(".pkl", f"{suffix}.pkl")
+    eval_path = EVAL_PATH.replace(".json", f"{suffix}.json")
+    tuning_path = TUNING_CSV_PATH.replace(".csv", f"{suffix}.csv")
+    if use_rating:
+        if allow_rating_fallback:
+            return False, "--use-rating tidak boleh digabung dengan --allow-rating-fallback (rating jadi input sekaligus label)."
+        print("⭐ Mode eksperimen: rating dipakai sebagai fitur input.")
 
     # --- 1. Baca dataset sumber (dtype=str agar SHA-1 ID cocok label_app.py) ---
     if data_path is None:
@@ -444,6 +472,13 @@ def _train_svm_model(
                 "--allow-rating-fallback khusus untuk eksperimen baseline."
             )
 
+    if use_rating:
+        if label_source != "manual":
+            return False, "--use-rating hanya untuk label manual (review_label.csv)."
+        if "rating" not in df.columns:
+            return False, "Kolom 'rating' tidak ada di dataset."
+        df["rating"] = df["rating"].astype(str).str.strip()
+
     # --- 3. Filter valid_text (kalau boolean-like) & buang teks kosong ---
     if "valid_text" in df.columns:
         nilai = set(df["valid_text"].dropna().astype(str).str.strip().str.lower()) - {""}
@@ -488,7 +523,7 @@ def _train_svm_model(
     print("Distribusi label:")
     print(df["sentimen"].value_counts().reindex(LABELS, fill_value=0).to_string())
 
-    X = df["final_text"].astype(str)
+    X = df[["final_text", "rating"]] if use_rating else df["final_text"].astype(str)
     y = df["sentimen"]
 
     # --- 5. Validasi kelas ---
@@ -551,8 +586,13 @@ def _train_svm_model(
             f"cv={actual_splits}, kandidat={n_candidates}, total fit={n_candidates * actual_splits}, "
             f"n_jobs={n_jobs})..."
         )
+        if use_rating:  # nama parameter TF-IDF berada di dalam ColumnTransformer
+            param_grid = [
+                {(f"fitur__{k}" if k.startswith("tfidf__") else k): v for k, v in g.items()}
+                for g in param_grid
+            ]
         search_pipe = Pipeline([
-            ("tfidf", TfidfVectorizer(sublinear_tf=True)),
+            _build_features(use_rating, {"sublinear_tf": True}),
             ("svm", SVC(probability=False, random_state=42)),
         ])
         cv = StratifiedKFold(n_splits=actual_splits, shuffle=True, random_state=42)
@@ -567,12 +607,13 @@ def _train_svm_model(
         )
         grid.fit(X_train, y_train)
 
-        best_params = grid.best_params_
+        best_params = {k.replace("fitur__", ""): v for k, v in grid.best_params_.items()}
         best_cv_score = float(grid.best_score_)
         tfidf_cfg, svm_cfg = _extract_pipeline_config(best_params)
 
         # Susun tabel perbandingan untuk laporan dosen
         res_df = pd.DataFrame(grid.cv_results_)
+        res_df.columns = [c.replace("fitur__", "") for c in res_df.columns]
         keep_cols = ["rank_test_score", "mean_test_score", "std_test_score", "mean_fit_time"]
         param_cols = [c for c in res_df.columns if c.startswith("param_")]
         summary_df = res_df[keep_cols + param_cols].sort_values("rank_test_score").copy()
@@ -581,8 +622,8 @@ def _train_svm_model(
         if "param_tfidf__ngram_range" in summary_df.columns:
             summary_df["param_tfidf__ngram_range"] = summary_df["param_tfidf__ngram_range"].apply(str)
 
-        summary_df.to_csv(TUNING_CSV_PATH, index=False, encoding="utf-8-sig")
-        print(f"✅ Tabel hasil tuning disimpan di: {TUNING_CSV_PATH}")
+        summary_df.to_csv(tuning_path, index=False, encoding="utf-8-sig")
+        print(f"✅ Tabel hasil tuning disimpan di: {tuning_path}")
 
         print("\n🏆 Top 5 Konfigurasi (CV F1-Macro):")
         show_cols = [
@@ -609,13 +650,13 @@ def _train_svm_model(
             "n_candidates": int(n_candidates),
             "best_cv_f1_macro": round(best_cv_score, 4),
             "best_params": _json_safe(best_params),
-            "results_csv": TUNING_CSV_PATH,
+            "results_csv": tuning_path,
             "top_results": top_records,
         }
 
     # --- 8. Latih pipeline final dengan probability=True (wajib untuk predict.py) ---
     sentiment_pipeline = Pipeline([
-        ("tfidf", TfidfVectorizer(**tfidf_cfg)),
+        _build_features(use_rating, tfidf_cfg),
         ("svm", SVC(**svm_cfg, probability=True, random_state=42)),
     ])
 
@@ -656,13 +697,13 @@ def _train_svm_model(
         "f1_weighted": round(f1_weighted, 4),
         "accuracy": round(acc, 4),
         "f1_per_kelas": f1_per_cls,
-        "model_path": MODEL_PATH,
+        "model_path": model_path,
     })
     if tuning_info.get("enabled"):
         info["best_cv_f1_macro"] = tuning_info["best_cv_f1_macro"]
 
-    joblib.dump(sentiment_pipeline, MODEL_PATH)
-    print(f"\n✅ Pipeline berhasil disimpan di: {MODEL_PATH}")
+    joblib.dump(sentiment_pipeline, model_path)
+    print(f"\n✅ Pipeline berhasil disimpan di: {model_path}")
 
     extra_payload = _json_safe({
         "n_after_dedup": int(len(df)),
@@ -670,6 +711,7 @@ def _train_svm_model(
         "n_conflicts_dropped": n_conflicts_dropped,
         "data_path": data_path,
         "label_source": label_source,   # "manual", "sentimen", atau "rating"
+        "use_rating": bool(use_rating),
         "n_total": int(total_awal),
         "n_train_data": int(len(X_train)),
         "n_test_data": int(len(X_test)),
@@ -688,23 +730,24 @@ def _train_svm_model(
         extra_payload["label_path"] = label_path
         extra_payload["label_match_stats"] = _json_safe(label_match_stats)
 
-    save_evaluation(y_test, y_pred, labels_present, EVAL_PATH, extra=extra_payload)
-    print(f"✅ Evaluasi model disimpan di: {EVAL_PATH}")
+    save_evaluation(y_test, y_pred, labels_present, eval_path, extra=extra_payload)
+    print(f"✅ Evaluasi model disimpan di: {eval_path}")
 
-    try:
-        save_top_terms(sentiment_pipeline, TERMS_PATH, TOP_N_TERMS)
-        print(f"✅ Istilah penting (check_terms) disimpan di: {TERMS_PATH}")
-    except Exception as e:
-        print(
-            f"⚠️ Gagal menyimpan top_terms ({type(e).__name__}: {e}). "
-            "Biasanya terjadi jika kernel terbaik bukan 'linear' (tidak memiliki coef_). "
-            "Jika dashboard membutuhkan top_terms.json, jalankan ulang dengan --linear-only."
-        )
+    if not use_rating:  # top_terms.json milik model utama (teks saja)
+        try:
+            save_top_terms(sentiment_pipeline, TERMS_PATH, TOP_N_TERMS)
+            print(f"✅ Istilah penting (check_terms) disimpan di: {TERMS_PATH}")
+        except Exception as e:
+            print(
+                f"⚠️ Gagal menyimpan top_terms ({type(e).__name__}: {e}). "
+                "Biasanya terjadi jika kernel terbaik bukan 'linear' (tidak memiliki coef_). "
+                "Jika dashboard membutuhkan top_terms.json, jalankan ulang dengan --linear-only."
+            )
 
     return True, (
         f"Pelatihan berhasil (label='{label_source}', "
         f"F1-macro={f1_macro:.4f}, accuracy={acc:.4f}). "
-        f"Model disimpan di {MODEL_PATH}."
+        f"Model disimpan di {model_path}."
     )
 
 
@@ -730,6 +773,10 @@ def _parse_args():
         "--allow-rating-fallback", action="store_true",
         help="Izinkan fallback label otomatis dari rating (hanya untuk baseline).",
     )
+    ap.add_argument(
+        "--use-rating", action="store_true",
+        help="Eksperimen: pakai rating sebagai fitur input (disimpan ke file *_rating).",
+    )
     return ap.parse_args()
 
 
@@ -745,5 +792,6 @@ if __name__ == "__main__":
         cv_splits=args.cv,
         n_jobs=args.n_jobs,
         allow_rating_fallback=args.allow_rating_fallback,
+        use_rating=args.use_rating,
     )
     print(("✅ " if ok else "❌ ") + pesan)

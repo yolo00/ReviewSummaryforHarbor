@@ -1,0 +1,251 @@
+{
+  "generated_at": "2026-12-29T18:49:38",
+  "labels": [
+    "NEGATIF",
+    "NETRAL",
+    "POSITIF"
+  ],
+  "n_test": 102,
+  "accuracy": 0.7941,
+  "macro_avg": {
+    "precision": 0.7858,
+    "recall": 0.7861,
+    "f1_score": 0.785
+  },
+  "weighted_avg": {
+    "precision": 0.7905,
+    "recall": 0.7941,
+    "f1_score": 0.7915
+  },
+  "per_class": {
+    "NEGATIF": {
+      "precision": 0.825,
+      "recall": 0.8462,
+      "f1_score": 0.8354,
+      "support": 39
+    },
+    "NETRAL": {
+      "precision": 0.7037,
+      "recall": 0.6333,
+      "f1_score": 0.6667,
+      "support": 30
+    },
+    "POSITIF": {
+      "precision": 0.8286,
+      "recall": 0.8788,
+      "f1_score": 0.8529,
+      "support": 33
+    }
+  },
+  "confusion_matrix": {
+    "labels": [
+      "NEGATIF",
+      "NETRAL",
+      "POSITIF"
+    ],
+    "matrix": [
+      [
+        33,
+        4,
+        2
+      ],
+      [
+        7,
+        19,
+        4
+      ],
+      [
+        0,
+        4,
+        29
+      ]
+    ]
+  },
+  "n_after_dedup": 507,
+  "n_dedup_dropped": 28,
+  "n_conflicts_dropped": 0,
+  "data_path": "data\\processed\\review_processed(fix).csv",
+  "label_source": "manual",
+  "use_rating": true,
+  "n_total": 3006,
+  "n_train_data": 405,
+  "n_test_data": 102,
+  "label_distribution": {
+    "NEGATIF": 193,
+    "POSITIF": 165,
+    "NETRAL": 149
+  },
+  "label_distribution_train": {
+    "NEGATIF": 154,
+    "POSITIF": 132,
+    "NETRAL": 119
+  },
+  "label_distribution_test": {
+    "NEGATIF": 39,
+    "POSITIF": 33,
+    "NETRAL": 30
+  },
+  "config": {
+    "test_size": 0.2,
+    "random_state": 42,
+    "tfidf": {
+      "ngram_range": [
+        1,
+        2
+      ],
+      "min_df": 2,
+      "max_df": 0.95,
+      "max_features": 5000,
+      "sublinear_tf": true
+    },
+    "svm": {
+      "kernel": "linear",
+      "C": 1.0,
+      "class_weight": "balanced"
+    }
+  },
+  "tuning": {
+    "enabled": true,
+    "grid_mode": "standard",
+    "linear_only": false,
+    "cv_splits": 5,
+    "scoring": "f1_macro",
+    "n_candidates": 24,
+    "best_cv_f1_macro": 0.7486,
+    "best_params": {
+      "tfidf__max_df": 0.95,
+      "tfidf__max_features": 5000,
+      "tfidf__min_df": 2,
+      "tfidf__ngram_range": [
+        1,
+        2
+      ],
+      "svm__C": 1.0,
+      "svm__class_weight": "balanced",
+      "svm__kernel": "linear"
+    },
+    "results_csv": "data\\models\\tuning_results_rating.csv",
+    "top_results": [
+      {
+        "rank_test_score": 1,
+        "mean_test_score": 0.7486269775542028,
+        "std_test_score": 0.05901886981337689,
+        "param_svm__kernel": "linear",
+        "param_tfidf__ngram_range": "(1, 2)",
+        "param_tfidf__min_df": 2,
+        "param_svm__C": 1.0,
+        "param_svm__gamma": null,
+        "param_svm__class_weight": "balanced"
+      },
+      {
+        "rank_test_score": 2,
+        "mean_test_score": 0.7448468573683887,
+        "std_test_score": 0.058346061929525815,
+        "param_svm__kernel": "linear",
+        "param_tfidf__ngram_range": "(1, 1)",
+        "param_tfidf__min_df": 2,
+        "param_svm__C": 1.0,
+        "param_svm__gamma": null,
+        "param_svm__class_weight": "balanced"
+      },
+      {
+        "rank_test_score": 3,
+        "mean_test_score": 0.7413065940349337,
+        "std_test_score": 0.056623451263736226,
+        "param_svm__kernel": "linear",
+        "param_tfidf__ngram_range": "(1, 1)",
+        "param_tfidf__min_df": 2,
+        "param_svm__C": 1.0,
+        "param_svm__gamma": null,
+        "param_svm__class_weight": "sqrt_balanced"
+      },
+      {
+        "rank_test_score": 4,
+        "mean_test_score": 0.7405931131563495,
+        "std_test_score": 0.03172240875091081,
+        "param_svm__kernel": "linear",
+        "param_tfidf__ngram_range": "(1, 2)",
+        "param_tfidf__min_df": 2,
+        "param_svm__C": 2.0,
+        "param_svm__gamma": null,
+        "param_svm__class_weight": "None"
+      },
+      {
+        "rank_test_score": 5,
+        "mean_test_score": 0.740323042190699,
+        "std_test_score": 0.034106479082252554,
+        "param_svm__kernel": "linear",
+        "param_tfidf__ngram_range": "(1, 2)",
+        "param_tfidf__min_df": 2,
+        "param_svm__C": 2.0,
+        "param_svm__gamma": null,
+        "param_svm__class_weight": "sqrt_balanced"
+      },
+      {
+        "rank_test_score": 6,
+        "mean_test_score": 0.7382576563453324,
+        "std_test_score": 0.03327923598428644,
+        "param_svm__kernel": "linear",
+        "param_tfidf__ngram_range": "(1, 2)",
+        "param_tfidf__min_df": 2,
+        "param_svm__C": 2.0,
+        "param_svm__gamma": null,
+        "param_svm__class_weight": "balanced"
+      },
+      {
+        "rank_test_score": 7,
+        "mean_test_score": 0.7365728598479679,
+        "std_test_score": 0.043912979229172075,
+        "param_svm__kernel": "linear",
+        "param_tfidf__ngram_range": "(1, 1)",
+        "param_tfidf__min_df": 2,
+        "param_svm__C": 0.5,
+        "param_svm__gamma": null,
+        "param_svm__class_weight": "balanced"
+      },
+      {
+        "rank_test_score": 8,
+        "mean_test_score": 0.736555111869604,
+        "std_test_score": 0.03907397326027135,
+        "param_svm__kernel": "linear",
+        "param_tfidf__ngram_range": "(1, 2)",
+        "param_tfidf__min_df": 2,
+        "param_svm__C": 1.0,
+        "param_svm__gamma": null,
+        "param_svm__class_weight": "None"
+      },
+      {
+        "rank_test_score": 9,
+        "mean_test_score": 0.7361963406489749,
+        "std_test_score": 0.05256277329042376,
+        "param_svm__kernel": "rbf",
+        "param_tfidf__ngram_range": "(1, 2)",
+        "param_tfidf__min_df": 2,
+        "param_svm__C": 5.0,
+        "param_svm__gamma": "scale",
+        "param_svm__class_weight": "sqrt_balanced"
+      },
+      {
+        "rank_test_score": 9,
+        "mean_test_score": 0.7361963406489749,
+        "std_test_score": 0.05256277329042376,
+        "param_svm__kernel": "rbf",
+        "param_tfidf__ngram_range": "(1, 2)",
+        "param_tfidf__min_df": 2,
+        "param_svm__C": 5.0,
+        "param_svm__gamma": "scale",
+        "param_svm__class_weight": "balanced"
+      }
+    ]
+  },
+  "label_path": "data\\labeled\\review_label.csv",
+  "label_match_stats": {
+    "total_rows_csv": 539,
+    "valid_unique_ids": 539,
+    "invalid_rows_csv": 0,
+    "duplicate_ids_csv": 0,
+    "matched_rows_in_dataset": 535,
+    "unlabeled_rows_in_dataset": 2471,
+    "unmatched_ids_from_label_csv": 4
+  }
+}
