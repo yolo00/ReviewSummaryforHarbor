@@ -416,7 +416,7 @@ async function loadAllData() {
 function tampilkanPeriodeData(meta) {
     const el = document.getElementById("dataTerakhir");
     if (!el || !meta || !meta.terakhir_diperbarui) return;
-    el.textContent = `   Update Terakhir: ${fmtTanggal(meta.terakhir_diperbarui, { day: undefined, month: "long" })}`;
+    el.textContent = `| Update Terakhir: ${fmtTanggal(meta.terakhir_diperbarui, { day: undefined, month: "long" })}`;
 }
 
 function applyFiltersToData() {

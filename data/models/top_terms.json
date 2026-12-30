@@ -7,86 +7,86 @@
       "class_b": "NETRAL",
       "toward_a": [
         {
-          "term": "buruk",
-          "weight": 2.302
-        },
-        {
           "term": "tidak",
-          "weight": 2.0358
+          "weight": 2.5945
         },
         {
-          "term": "tak",
-          "weight": 1.7804
+          "term": "buruk",
+          "weight": 2.1472
         },
         {
           "term": "sangat",
-          "weight": 1.3346
+          "weight": 1.6959
         },
         {
-          "term": "jaring",
-          "weight": 1.2163
-        },
-        {
-          "term": "atur",
-          "weight": 1.1995
-        },
-        {
-          "term": "padahal",
-          "weight": 1.1944
+          "term": "tak",
+          "weight": 1.4815
         },
         {
           "term": "lambat",
-          "weight": 1.0764
+          "weight": 1.3497
         },
         {
-          "term": "rame",
-          "weight": 1.0454
+          "term": "jaring",
+          "weight": 1.1628
         },
         {
-          "term": "layan",
-          "weight": 1.0318
+          "term": "bayar",
+          "weight": 1.1479
+        },
+        {
+          "term": "padahal",
+          "weight": 1.1142
+        },
+        {
+          "term": "atur",
+          "weight": 1.0888
+        },
+        {
+          "term": "sempit",
+          "weight": 1.0313
         }
       ],
       "toward_b": [
         {
-          "term": "padat",
-          "weight": -1.1622
-        },
-        {
-          "term": "jembatan",
-          "weight": -0.963
+          "term": "toko",
+          "weight": -1.2554
         },
         {
           "term": "seberang",
-          "weight": -0.947
+          "weight": -0.9972
+        },
+        {
+          "term": "jembatan",
+          "weight": -0.915
         },
         {
           "term": "bagus",
-          "weight": -0.9297
+          "weight": -0.9146
+        },
+        {
+          "term": "cukup",
+          "weight": -0.7624
         },
         {
           "term": "biar",
-          "weight": -0.9048
+          "weight": -0.7295
+        },
+        {
+          "term": "letak",
+          "weight": -0.7215
         },
         {
           "term": "jalur",
-          "weight": -0.9023
+          "weight": -0.655
         },
         {
-          "term": "barang",
-          "weight": -0.8864
+          "term": "feri",
+          "weight": -0.6502
         },
         {
-          "term": "sibuk",
-          "weight": -0.8831
-        },
-        {
-          "term": "bagus hanya",
-          "weight": -0.8487
-        },
-        {
-          "term": "grab",
-          "weight": -0.7688
+          "term": "jurus",
+          "weight": -0.6501
         }
       ]
     },
@@ -97,85 +97,85 @@
       "toward_a": [
         {
           "term": "tidak",
-          "weight": 2.2641
-        },
-        {
-          "term": "buruk",
-          "weight": 1.7217
+          "weight": 2.2858
         },
         {
           "term": "kurang",
-          "weight": 1.1817
+          "weight": 1.4223
+        },
+        {
+          "term": "lama",
+          "weight": 1.4083
         },
         {
           "term": "mahal",
-          "weight": 1.1323
-        },
-        {
-          "term": "lambat",
-          "weight": 1.0832
-        },
-        {
-          "term": "padahal",
-          "weight": 1.0616
-        },
-        {
-          "term": "jaring",
-          "weight": 0.95
+          "weight": 1.1415
         },
         {
           "term": "sempit",
-          "weight": 0.9492
+          "weight": 1.0948
         },
         {
-          "term": "jorok",
-          "weight": 0.9348
+          "term": "lambat",
+          "weight": 1.0844
         },
         {
-          "term": "tak",
-          "weight": 0.9194
+          "term": "jaring",
+          "weight": 1.0384
+        },
+        {
+          "term": "panas",
+          "weight": 1.0145
+        },
+        {
+          "term": "taksi",
+          "weight": 0.9724
+        },
+        {
+          "term": "kotor",
+          "weight": 0.9624
         }
       ],
       "toward_b": [
         {
-          "term": "nyaman",
-          "weight": -1.3382
-        },
-        {
           "term": "bagus",
-          "weight": -1.3217
+          "weight": -1.8374
         },
         {
-          "term": "baik",
-          "weight": -1.2622
-        },
-        {
-          "term": "paling",
-          "weight": -1.1356
-        },
-        {
-          "term": "indah",
-          "weight": -1.1168
-        },
-        {
-          "term": "terlalu ramai",
-          "weight": -1.0021
-        },
-        {
-          "term": "mudah",
-          "weight": -0.9779
-        },
-        {
-          "term": "murah",
-          "weight": -0.9652
-        },
-        {
-          "term": "sepi",
-          "weight": -0.917
+          "term": "cepat",
+          "weight": -1.4818
         },
         {
           "term": "bersih",
-          "weight": -0.917
+          "weight": -1.4449
+        },
+        {
+          "term": "nyaman",
+          "weight": -1.3608
+        },
+        {
+          "term": "baik",
+          "weight": -1.2631
+        },
+        {
+          "term": "mudah",
+          "weight": -1.1548
+        },
+        {
+          "term": "mantap",
+          "weight": -1.0923
+        },
+        {
+          "term": "tidak terlalu",
+          "weight": -1.0465
+        },
+        {
+          "term": "sangat bantu",
+          "weight": -0.98
+        },
+        {
+          "term": "modern",
+          "weight": -0.9743
         }
       ]
     },
@@ -186,85 +186,85 @@
       "toward_a": [
         {
           "term": "tapi",
-          "weight": 1.3493
-        },
-        {
-          "term": "tidak",
-          "weight": 1.177
+          "weight": 1.5462
         },
         {
           "term": "kurang",
-          "weight": 1.136
-        },
-        {
-          "term": "pakai",
-          "weight": 1.0128
-        },
-        {
-          "term": "tuju",
-          "weight": 0.9205
+          "weight": 1.4379
         },
         {
           "term": "online",
-          "weight": 0.8584
+          "weight": 1.023
         },
         {
-          "term": "barang",
-          "weight": 0.8501
+          "term": "tuju",
+          "weight": 0.9493
         },
         {
-          "term": "grab",
-          "weight": 0.8487
+          "term": "sistem",
+          "weight": 0.929
         },
         {
-          "term": "baru",
-          "weight": 0.8076
+          "term": "unjung",
+          "weight": 0.8957
         },
         {
-          "term": "sedikit",
-          "weight": 0.7931
+          "term": "renovasi",
+          "weight": 0.8758
+        },
+        {
+          "term": "kuno",
+          "weight": 0.8353
+        },
+        {
+          "term": "umum",
+          "weight": 0.8047
+        },
+        {
+          "term": "biasa",
+          "weight": 0.8004
         }
       ],
       "toward_b": [
         {
           "term": "bagus",
-          "weight": -1.7841
-        },
-        {
-          "term": "baik",
-          "weight": -1.377
-        },
-        {
-          "term": "sangat",
-          "weight": -1.3426
+          "weight": -2.6478
         },
         {
           "term": "nyaman",
-          "weight": -1.3266
+          "weight": -1.8093
         },
         {
           "term": "bersih",
-          "weight": -1.3085
-        },
-        {
-          "term": "keren",
-          "weight": -1.2693
-        },
-        {
-          "term": "enak",
-          "weight": -1.2691
+          "weight": -1.7984
         },
         {
           "term": "ramah",
-          "weight": -1.269
+          "weight": -1.5194
+        },
+        {
+          "term": "murah",
+          "weight": -1.4403
+        },
+        {
+          "term": "baik",
+          "weight": -1.3816
+        },
+        {
+          "term": "cepat",
+          "weight": -1.3616
+        },
+        {
+          "term": "rapi",
+          "weight": -1.2759
         },
         {
           "term": "indah",
-          "weight": -1.2415
+          "weight": -1.2758
         },
         {
-          "term": "viewnya",
-          "weight": -1.2362
+          "term": "keren",
+          "weight": -1.2757
         }
       ]
     }
