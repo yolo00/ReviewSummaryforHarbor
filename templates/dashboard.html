@@ -43,6 +43,7 @@
             <p class="text-muted fw-700 mb-3" style="font-size: 12px; letter-spacing: 1px;">
                 <i class="fa-solid fa-filter me-1"></i> FILTER ANALISIS
             </p>
+            <p class="chart-hint mb-3">Pilih pelabuhan atau rentang tanggal, lalu grafik menyesuaikan otomatis.</p>
 
             <label for="filterPelabuhanSelect" class="form-label fw-600 text-muted mb-1" style="font-size: 13px;">Pilih Pelabuhan</label>
             <div class="multi-select-container mb-3">
@@ -63,7 +64,7 @@
                 <div id="selectedPortsContainer" class="d-flex flex-wrap gap-2 mt-2"></div>
                 <div class="d-flex justify-content-end mt-1">
                     <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none"
-                            style="font-size: 11px; color: var(--negatif);"
+                            style="font-size: 12px; color: var(--negatif);"
                             onclick="clearAllPorts()">Hapus Semua Pilihan</button>
                 </div>
             </div>
@@ -71,14 +72,14 @@
             <label class="form-label fw-600 text-muted mb-1" style="font-size: 13px;">Rentang Tanggal</label>
             <div class="row g-2 mb-2">
                 <div class="col-6">
-                    <label for="filterTanggalFrom" class="text-muted mb-1" style="font-size: 11px;">Dari:</label>
+                    <label for="filterTanggalFrom" class="text-muted mb-1" style="font-size: 12px;">Dari:</label>
                     <div class="input-group input-group-sm">
                         <span class="input-group-text bg-white border-end-0"><i class="fa-regular fa-calendar text-dark"></i></span>
                         <input type="date" id="filterTanggalFrom" class="form-control border-start-0 ps-0 fw-500" onchange="updateFilterState()">
                     </div>
                 </div>
                 <div class="col-6">
-                    <label for="filterTanggalTo" class="text-muted mb-1" style="font-size: 11px;">Hingga:</label>
+                    <label for="filterTanggalTo" class="text-muted mb-1" style="font-size: 12px;">Hingga:</label>
                     <div class="input-group input-group-sm">
                         <span class="input-group-text bg-white border-end-0"><i class="fa-regular fa-calendar text-dark"></i></span>
                         <input type="date" id="filterTanggalTo" class="form-control border-start-0 ps-0 fw-500" onchange="updateFilterState()">
@@ -87,12 +88,12 @@
             </div>
 
             <!-- Pesan Error -->
-            <div id="dateErrorMsg" class="text-danger mb-2" style="display: none; font-size: 11px; background: rgba(157,0,3,0.08); padding: 6px 10px; border-radius: 6px; border: 1px solid rgba(157,0,3,0.2);">
+            <div id="dateErrorMsg" class="text-danger mb-2" style="display: none; font-size: 12px; background: rgba(157,0,3,0.08); padding: 6px 10px; border-radius: 6px; border: 1px solid rgba(157,0,3,0.2);">
                 <i class="fa-solid fa-circle-exclamation me-1"></i> <span></span>
             </div>
 
             <div class="d-flex justify-content-between align-items-center mb-3">
-                <small class="text-muted" style="font-size: 11px;">(estimasi — Google Maps relatif)</small>
+                <small class="text-muted" style="font-size: 12px;">(estimasi — Google Maps relatif)</small>
                 <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size: 12px;" onclick="resetTanggalFilter()">Reset Tanggal</button>
             </div>
 
@@ -131,10 +132,10 @@
         </div>
 
         <div class="p-4 mt-3">
-            <p class="text-muted mb-1" style="font-size: 11px;">
+            <p class="text-muted mb-1" style="font-size: 12px;">
                 <i class="fa-solid fa-circle-info me-1"></i> Sumber data: Google Maps (Anonim)
             </p>
-            <p class="text-muted mb-0" style="font-size: 11px;">
+            <p class="text-muted mb-0" style="font-size: 12px;">
                 Data tanpa identitas akun; jumlah & periode ulasan mengikuti filter aktif.
             </p>
         </div>
@@ -143,6 +144,15 @@
     <!-- MAIN CONTENT -->
     <main id="page-content-wrapper">
         <div class="container-fluid px-3 px-md-5 py-4">
+
+<!-- ============ LABEL PERIODE DATA (semua halaman) ============ -->
+            <div class="data-period" role="note">
+                <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+                <div>
+                    <strong>Data Historis Ulasan Google Maps<span id="dataTerakhir"></span></strong>
+                    <span>Bukan data real-time, dan FerryPulse tidak menerima pemberian rating.</span>
+                </div>
+            </div>
 
 <!-- ============ DASHBOARD ============ -->
             <div id="page-dashboard" class="app-page">
@@ -153,6 +163,21 @@
                         <p class="text-muted mb-0">Ringkasan analisis sentimen ulasan pelabuhan ferry di Batam.</p>
                     </div>
                 </div>
+
+                <!-- Cara Baca Dashboard (terbuka untuk pengunjung baru, pilihan tutup diingat) -->
+                <details class="cara-baca mb-4" id="caraBaca" open>
+                    <summary><i class="fa-solid fa-book-open me-2" aria-hidden="true"></i>Cara Baca Dashboard</summary>
+                    <ol>
+                        <li><strong>Saring data</strong> lewat Filter Analisis di sisi kiri (di HP, tekan tombol <i class="fa-solid fa-bars" aria-label="menu"></i>).</li>
+                        <li><strong>Total Ulasan</strong> dan <strong>Rating</strong> dihitung dari semua ulasan. Angka <strong>Positif, Netral, Negatif</strong> hanya dari ulasan berteks, sehingga jumlahnya lebih sedikit.</li>
+                        <li><strong>Warna</strong>:
+                            <span class="legend-dot positif"></span>Positif (pujian),
+                            <span class="legend-dot netral"></span>Netral (informasi),
+                            <span class="legend-dot negatif"></span>Negatif (keluhan).</li>
+                        <li><strong>Arahkan kursor</strong> (atau ketuk) grafik untuk melihat angka pastinya.</li>
+                        <li><strong>Coba sendiri</strong> prediksi sentimen di menu Uji Sentimen.</li>
+                    </ol>
+                </details>
 
                 <!-- KPI Cards -->
                 <div class="row g-3 mb-4">
@@ -185,7 +210,7 @@
                                 <span class="kpi-icon-box kpi-icon-positif"><i class="fa-regular fa-face-smile"></i></span>
                                 <span class="kpi-label">Ulasan Positif</span>
                             </div>
-                            <h3 class="fw-800 mb-1" style="color: var(--positif);" id="kpiPositif">0</h3>
+                            <h3 class="fw-800 mb-1" style="color: var(--positif-text);" id="kpiPositif">0</h3>
                             <p class="text-muted small mb-0">dari teks diproses</p>
                         </div>
                     </div>
@@ -221,6 +246,7 @@
                                 </h6>
                                 <span class="badge rounded-pill bg-light text-muted border fw-600">Proporsi Keseluruhan</span>
                             </div>
+                            <p class="chart-hint">Semakin besar potongan warna, semakin banyak ulasan dengan sentimen tersebut.</p>
                             <div class="chart-container">
                                 <canvas id="sentimentChart"></canvas>
                             </div>
@@ -318,13 +344,21 @@
                     <div class="col-12">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
                             <h6 class="fw-800 mb-3">Distribusi Popularitas (Volume Ulasan)</h6>
+                            <p class="chart-hint">Semakin tinggi batang, semakin banyak ulasan yang diterima pelabuhan itu.</p>
                             <div class="chart-container"><canvas id="chartPopularitas"></canvas></div>
                         </div>
                     </div>
                     <div class="col-12">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
                             <h6 class="fw-800 mb-3">Kualitas Rating vs Volume</h6>
-                            <div class="chart-container"><canvas id="chartRatingVsVolume"></canvas></div>
+                            <p class="chart-hint">Semakin ke atas ratingnya semakin baik, semakin ke kanan ulasannya semakin banyak.</p>
+                            <div class="chart-container"><canvas id="chartRatingVsVolume" role="img" aria-label="Grafik rata-rata rating terhadap jumlah ulasan; angka lengkap ada pada tabel di bawahnya"></canvas></div>
+                            <div class="table-responsive mt-3">
+                                <table class="table table-sm align-middle eval-table mb-0">
+                                    <thead><tr><th>Pelabuhan</th><th class="text-end">Rata-rata Rating</th><th class="text-end">Jumlah Ulasan</th></tr></thead>
+                                    <tbody id="tabelRatingVolume"></tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -345,6 +379,7 @@
                     <div class="col-12">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
                             <h6 class="fw-800 mb-3">Tren Volume Ulasan Per Bulan</h6>
+                            <p class="chart-hint">Garis naik berarti ulasan pada bulan itu lebih banyak daripada bulan sebelumnya.</p>
                             <div class="chart-container"><canvas id="chartTrenVolume"></canvas></div>
                             <p class="text-muted small text-center py-5 mb-0 d-none"></p>
                         </div>
@@ -352,6 +387,7 @@
                     <div class="col-12">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
                             <h6 class="fw-800 mb-3" id="judulTrenSentimen">Tren Sentimen Per Bulan</h6>
+                            <p class="chart-hint">Bandingkan garis hijau dan merah untuk melihat apakah pujian atau keluhan yang lebih banyak.</p>
                             <div class="chart-container"><canvas id="chartTrenSentimen"></canvas></div>
                             <p class="text-muted small text-center py-5 mb-0 d-none"></p>
                             <div id="trenSentimenPelabuhan" class="row g-4 mt-1"></div>
@@ -363,6 +399,7 @@
                                 <h6 class="fw-800 mb-0">Tren Sentimen Per Aspek</h6>
                                 <select id="selectAspekTren" class="form-select form-select-sm w-auto" aria-label="Pilih aspek"></select>
                             </div>
+                            <p class="chart-hint">Pilih satu aspek di kanan atas untuk melihat perubahan sentimennya.</p>
                             <div class="chart-container"><canvas id="chartTrenAspek"></canvas></div>
                             <p class="text-muted small text-center py-5 mb-0 d-none"></p>
                             <p class="text-muted small mt-2 mb-0">
@@ -384,6 +421,7 @@
                     <div class="col-12">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
                             <h6 class="fw-800 mb-3">Analisis Aspek Keluhan & Pujian (Data Processed)</h6>
+                            <p class="chart-hint">Batang tertinggi adalah aspek paling sering dibahas; bagian merah menunjukkan porsi keluhan.</p>
                             <div class="chart-container"><canvas id="chartAspekStacked"></canvas></div>
                             <p class="text-muted small mt-2 mb-0">
                                 <i class="fa-solid fa-circle-info me-1"></i>
@@ -394,6 +432,7 @@
                     <div class="col-12">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
                             <h6 class="fw-800 mb-3">Word Cloud <span class="badge bg-secondary ms-2">Python</span></h6>
+                            <p class="chart-hint">Centang sentimen untuk melihat kata yang paling sering muncul di ulasan jenis itu.</p>
                             <div class="d-flex flex-wrap align-items-center gap-3 mb-3 small">
                                 <span class="text-muted">Tampilkan hanya kata dominan:</span>
                                 <div class="form-check form-check-inline m-0">
@@ -505,6 +544,7 @@
                                     <label class="btn btn-outline-primary" for="heatmapModeAspek">Per Aspek</label>
                                 </div>
                             </div>
+                            <p class="chart-hint">Baca per baris: persentase menunjukkan porsi tiap sentimen, angka dalam kurung jumlah ulasannya.</p>
                             <div class="text-center" style="min-height: 220px;">
                                 <img id="imgHeatmap" class="img-fluid rounded" alt="Memuat Heatmap..."
                                      onerror="this.style.display='none'; document.getElementById('imgHeatmapFallback').style.display='block';">
@@ -551,11 +591,34 @@
                             <h6 class="fw-800 mb-3">Sistem Uji Sentimen</h6>
                             <textarea id="inputReview" class="form-control mb-3" rows="4"
                                       aria-label="Masukkan teks ulasan untuk uji sentimen"
-                                      placeholder="Tulis ulasan..."></textarea>
-                            <button type="button" class="btn btn-primary fw-600" onclick="predictSingleText()">
+                                      placeholder="Tulis ulasan minimal 6 kata, atau klik salah satu contoh di bawah"></textarea>
+                            <div class="contoh-ulasan mb-3">
+                                <span class="chart-hint mb-0">Coba contoh (klik untuk langsung diuji):</span>
+                                <button type="button" class="contoh-btn" data-contoh="Ruang tunggunya bersih, nyaman, dan petugasnya sangat ramah">
+                                    <b>Pujian</b> Ruang tunggunya bersih, nyaman, dan petugasnya sangat ramah
+                                </button>
+                                <button type="button" class="contoh-btn" data-contoh="Pelabuhan untuk penyeberangan ke Singapura dan Malaysia lewat jalur laut">
+                                    <b>Informasi</b> Pelabuhan untuk penyeberangan ke Singapura dan Malaysia lewat jalur laut
+                                </button>
+                                <button type="button" class="contoh-btn" data-contoh="Toiletnya kotor dan bau, antrean panjang serta petugas tidak ramah">
+                                    <b>Keluhan</b> Toiletnya kotor dan bau, antrean panjang serta petugas tidak ramah
+                                </button>
+                            </div>
+                            <div id="statusModelUji" class="small text-muted mb-2" role="status"></div>
+                            <button type="button" id="btnUji" class="btn btn-primary fw-600" onclick="predictSingleText()">
                                 <i class="fa-solid fa-flask me-2"></i> Uji
                             </button>
-                            <div id="singleResult" class="mt-4 d-none"></div>
+                            <div id="singleResult" class="mt-4 d-none" aria-live="polite"></div>
+
+                            <div class="arti-hasil mt-4">
+                                <h6 class="fw-800 mb-2">Arti hasil prediksi</h6>
+                                <ul class="mb-2">
+                                    <li><span class="legend-dot positif"></span><strong>Positif</strong>: ulasan berisi pujian atau kepuasan.</li>
+                                    <li><span class="legend-dot netral"></span><strong>Netral</strong>: berisi informasi, atau campuran pujian dan keluhan.</li>
+                                    <li><span class="legend-dot negatif"></span><strong>Negatif</strong>: ulasan berisi keluhan atau kekecewaan.</li>
+                                </ul>
+                                <p class="chart-hint mb-0">Persentase adalah tingkat keyakinan model (AI) terhadap tiap kelas, bukan rating bintang.</p>
+                            </div>
                         </div>
                     </div>
 

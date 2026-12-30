@@ -650,6 +650,7 @@ def chart_heatmap(df):
     return _render_composition_heatmap(
         counts,
         title="Komposisi Sentimen per Pelabuhan",
+        ylabel="Pelabuhan",
         note="Angka = % ulasan pelabuhan (jumlah ulasan). Skala warna tetap: "
              "Positif 0-100%, Netral & Negatif 0-50%.",
     )
@@ -683,13 +684,14 @@ def chart_heatmap_aspek(df):
     return _render_composition_heatmap(
         counts,
         title="Komposisi Sentimen per Aspek",
+        ylabel="Aspek",
         note="Angka = % ulasan yang menyebut aspek (jumlah ulasan). Skala warna tetap: "
              "Positif 0-100%, Netral & Negatif 0-50%.\n"
              "Sentimen keseluruhan ulasan (bukan ABSA); satu ulasan bisa masuk >1 aspek.",
     )
 
 
-def _render_composition_heatmap(counts, title, note):
+def _render_composition_heatmap(counts, title, note, ylabel):
     """Gambar heatmap persentase per baris dari tabel jumlah (baris x sentimen)."""
     totals = counts.sum(axis=1).sort_values(ascending=False)
     counts = counts.loc[totals.index]
@@ -697,7 +699,7 @@ def _render_composition_heatmap(counts, title, note):
 
     annot = pd.DataFrame(
         [
-            [f"{pct.iloc[i, j]:.1f}%\n({int(counts.iloc[i, j])})" for j in range(len(SENTIMENT_ORDER))]
+            [f"{pct.iloc[i, j]:.1f}".replace(".", ",") + f"%\n({int(counts.iloc[i, j])})" for j in range(len(SENTIMENT_ORDER))]
             for i in range(len(counts))
         ],
         index=counts.index, columns=counts.columns,
@@ -721,8 +723,8 @@ def _render_composition_heatmap(counts, title, note):
         [f"{name}\n(n={int(totals[name])})" for name in counts.index], rotation=0, fontsize=10
     )
     ax.tick_params(axis="both", length=0)
-    ax.set_xlabel("")
-    ax.set_ylabel("")
+    ax.set_xlabel("Sentimen", labelpad=10)
+    ax.set_ylabel(ylabel, labelpad=12)
     # Catatan dua baris butuh jarak judul yang lebih lebar.
     ax.set_title(title, fontsize=13, pad=34 + 11 * note.count("\n"))
     ax.text(
@@ -780,7 +782,7 @@ def chart_confusion_matrix(eval_path="data/models/evaluation.json"):
         accuracy = float(np.trace(arr) / total) if total else 0.0
 
     annot = np.array(
-        [[f"{int(arr[i, j])}\n{norm[i, j] * 100:.1f}%" for j in range(len(labels))] for i in range(len(labels))]
+        [[f"{int(arr[i, j])}\n" + f"{norm[i, j] * 100:.1f}%".replace(".", ",") for j in range(len(labels))] for i in range(len(labels))]
     )
     names = [SENTIMENT_LABELS.get(l, l.title()) for l in labels]
 
@@ -803,7 +805,7 @@ def chart_confusion_matrix(eval_path="data/models/evaluation.json"):
     ax.set_xlabel("Prediksi", labelpad=10)
     ax.set_ylabel("Aktual", labelpad=12)
     ax.set_title(
-        f"Confusion Matrix\nAkurasi {accuracy:.2%}  •  {int(total)} data uji",
+        "Confusion Matrix\nAkurasi " + f"{accuracy:.2%}".replace(".", ",") + f"  •  {int(total)} data uji",
         fontsize=12, pad=12,
     )
     fig.text(

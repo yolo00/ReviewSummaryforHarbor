@@ -96,7 +96,33 @@ function getColorForPort(portName) {
     return PORT_COLORS["Default"];
 }
 
-/* ============ VALIDASI TANGGAL ============ */
+/* ============ FORMAT ANGKA & TANGGAL (seragam di semua halaman) ============ */
+function fmtAngka(n, desimal = 0) {
+    return Number(n).toLocaleString("id-ID", { minimumFractionDigits: desimal, maximumFractionDigits: desimal });
+}
+
+// "2026-10-29" -> "29 Okt 2026"; "2026-10" -> "Okt 2026". Teks lain dikembalikan apa adanya.
+function fmtTanggal(iso, opsi = {}) {
+    const m = String(iso ?? "").match(/^(\d{4})-(\d{2})(?:-(\d{2}))?/);
+    if (!m) return String(iso ?? "");
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3] || 1));
+    return d.toLocaleDateString("id-ID", { day: m[3] ? "numeric" : undefined, month: "short", year: "numeric", ...opsi });
+}
+
+function labelSentimen(s) {
+    return s ? s.charAt(0) + s.slice(1).toLowerCase() : "Belum";
+}
+
+function judulSumbu(text) {
+    return { display: true, text, font: { family: "Inter", weight: "700", size: 12 }, color: COLORS.muted };
+}
+
+if (window.Chart) { // halaman landing tidak memuat Chart.js
+    Chart.defaults.locale = "id-ID";
+    Chart.defaults.font.family = "Inter";
+    Chart.defaults.font.size = 12;
+}
+
 /* ============ VALIDASI TANGGAL ============ */
 function validateDates(fromISO, toISO) {
     const errorDiv = document.getElementById("dateErrorMsg");
@@ -186,6 +212,16 @@ function initSidebar() {
 }
 
 document.addEventListener('DOMContentLoaded', initSidebar);
+
+/* ============ Cara Baca Dashboard ============ */
+document.addEventListener('DOMContentLoaded', () => {
+    const box = document.getElementById('caraBaca');
+    if (!box) return;
+    try { if (localStorage.getItem('caraBacaDitutup') === '1') box.open = false; } catch (e) { /* mode privat */ }
+    box.addEventListener('toggle', () => {
+        try { localStorage.setItem('caraBacaDitutup', box.open ? '0' : '1'); } catch (e) { /* mode privat */ }
+    });
+});
 
 /* ============ Navigasi SPA ============ */
 function switchPage(pageId, element) {
@@ -357,6 +393,7 @@ async function loadAllData() {
 
         if (resultRaw.status === "success" && resultRaw.raw) {
             rawReviewData = resultRaw.raw;
+            tampilkanPeriodeData(resultRaw.raw_meta);
         } else {
             console.warn("Gagal memuat data raw:", resultRaw.raw_error);
             rawReviewData = [];
@@ -374,6 +411,12 @@ async function loadAllData() {
     } catch (err) {
         console.error("Gagal memuat keseluruhan data:", err);
     }
+}
+
+function tampilkanPeriodeData(meta) {
+    const el = document.getElementById("dataTerakhir");
+    if (!el || !meta || !meta.terakhir_diperbarui) return;
+    el.textContent = `   Update Terakhir: ${fmtTanggal(meta.terakhir_diperbarui, { day: undefined, month: "long" })}`;
 }
 
 function applyFiltersToData() {
@@ -432,14 +475,14 @@ function renderChartDonut() {
                     position: 'bottom',
                     labels: {
                         padding: 18,
-                        font: { family: 'Inter', size: 13, weight: '600' },
+                        font: { family: 'Inter', size: 12, weight: '600' },
                         usePointStyle: true,
                         pointStyle: 'circle'
                     }
                 },
                 tooltip: {
                     backgroundColor: COLORS.primary,
-                    titleFont: { family: 'Inter', size: 13, weight: '700' },
+                    titleFont: { family: 'Inter', size: 12, weight: '700' },
                     bodyFont:  { family: 'Inter', size: 12 },
                     padding: 12,
                     cornerRadius: 8
@@ -493,10 +536,12 @@ function renderChartPopularitas() {
             },
             scales: {
                 x: {
+                    title: judulSumbu('Pelabuhan'),
                     ticks: { font: { family: 'Inter', size: 12 } },
                     grid: { display: false }
                 },
                 y: {
+                    title: judulSumbu('Jumlah Ulasan'),
                     beginAtZero: true,
                     ticks: { font: { family: 'Inter', size: 12 }, precision: 0 },
                     grid: { color: 'rgba(13, 71, 161, 0.08)' }
@@ -505,6 +550,56 @@ function renderChartPopularitas() {
         }
     });
 }
+
+// Tulis nama & angka di dekat tiap titik. Posisi digeser agar tidak bertumpuk;
+// di layar sempit label dilewati karena angkanya sudah ada di tabel dan tooltip.
+const pluginLabelTitik = {
+    id: "labelTitik",
+    afterDatasetsDraw(chart) {
+        if (chart.width < 600) return;
+        const { ctx, chartArea } = chart;
+        const terpakai = chart.data.datasets.map((_, i) => {
+            const p = chart.getDatasetMeta(i).data[0];
+            return { x: p.x - 10, y: p.y - 10, w: 20, h: 20 };
+        });
+        const tabrak = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+        chart.data.datasets.forEach((ds, i) => {
+            if (!chart.isDatasetVisible(i)) return;
+            const p = chart.getDatasetMeta(i).data[0];
+            const d = ds.data[0];
+            const baris = [ds.label, `★ ${fmtAngka(d.y, 2)} · ${fmtAngka(d.x)} ulasan`];
+            ctx.save();
+            ctx.font = "600 12px Inter, sans-serif";
+            const w = Math.max(...baris.map(t => ctx.measureText(t).width)) + 4;
+            const h = 30;
+            const kiriMaks = chartArea.right - w;
+            const tengah = Math.min(Math.max(p.x - w / 2, chartArea.left), kiriMaks);
+            const kandidat = [
+                { x: tengah, y: p.y - h - 12 },          // atas
+                { x: tengah, y: p.y + 12 },              // bawah
+                { x: p.x - w - 14, y: p.y - h / 2 },     // kiri
+                { x: p.x + 14, y: p.y - h / 2 },         // kanan
+                { x: tengah, y: p.y - 2 * h - 16 },
+                { x: tengah, y: p.y + h + 16 }
+            ].map(k => ({ ...k, w, h }));
+            const pos = kandidat.find(k => k.x >= chartArea.left && k.x + k.w <= chartArea.right
+                && k.y >= chartArea.top && k.y + k.h <= chartArea.bottom
+                && !terpakai.some(t => tabrak(k, t)));
+            if (pos) {
+                terpakai.push(pos);
+                ctx.textAlign = "center";
+                ctx.textBaseline = "top";
+                ctx.fillStyle = COLORS.primary;
+                ctx.fillText(baris[0], pos.x + w / 2, pos.y);
+                ctx.font = "500 12px Inter, sans-serif";
+                ctx.fillStyle = COLORS.muted;
+                ctx.fillText(baris[1], pos.x + w / 2, pos.y + 16);
+            }
+            ctx.restore();
+        });
+    }
+};
 
 function renderChartRatingVolume() {
     const ctx = document.getElementById('chartRatingVsVolume');
@@ -523,42 +618,47 @@ function renderChartRatingVolume() {
 
     const datasets = Object.keys(agg).map(p => ({
         label: p,
-        data: [{ x: agg[p].count, y: parseFloat((agg[p].sum / agg[p].count).toFixed(1)) }],
+        data: [{ x: agg[p].count, y: agg[p].sum / agg[p].count }],
         backgroundColor: getColorForPort(p),
         pointRadius: 9,
         pointHoverRadius: 13,
+        pointHitRadius: 8,
         pointBorderColor: '#ffffff',
         pointBorderWidth: 2
     }));
+
+    const tbody = document.getElementById('tabelRatingVolume');
+    if (tbody) {
+        const baris = Object.entries(agg).sort((a, b) => b[1].count - a[1].count);
+        tbody.innerHTML = baris.length
+            ? baris.map(([p, a]) => `<tr>
+                <td><span class="eval-dot" style="background:${getColorForPort(p)};"></span>${escapeHtml(p)}</td>
+                <td class="text-end">${fmtAngka(a.sum / a.count, 2)}</td>
+                <td class="text-end">${fmtAngka(a.count)}</td>
+              </tr>`).join("")
+            : `<tr><td colspan="3" class="text-center text-muted">Tidak ada data untuk filter ini.</td></tr>`;
+    }
 
     if (chartRatingVolume) chartRatingVolume.destroy();
     chartRatingVolume = new Chart(ctx, {
         type: 'scatter',
         data: { datasets: datasets },
+        plugins: [pluginLabelTitik],
         options: {
             responsive: true,
             maintainAspectRatio: false,
             scales: {
                 x: {
-                    title: {
-                        display: true,
-                        text: 'Volume Ulasan',
-                        font: { family: 'Inter', weight: '700', size: 12 },
-                        color: COLORS.muted
-                    },
+                    title: judulSumbu('Jumlah Ulasan'),
+                    grace: '10%', // ruang agar label titik paling tepi tidak terpotong
                     grid: { color: 'rgba(13, 71, 161, 0.08)' },
-                    ticks: { font: { family: 'Inter', size: 11 } }
+                    ticks: { font: { family: 'Inter', size: 12 }, precision: 0 }
                 },
                 y: {
-                    title: {
-                        display: true,
-                        text: 'Rata-rata Rating',
-                        font: { family: 'Inter', weight: '700', size: 12 },
-                        color: COLORS.muted
-                    },
+                    title: judulSumbu('Rata-rata Rating (1–5)'),
                     min: 1, max: 5,
                     grid: { color: 'rgba(13, 71, 161, 0.08)' },
-                    ticks: { font: { family: 'Inter', size: 11 }, stepSize: 1 }
+                    ticks: { font: { family: 'Inter', size: 12 }, stepSize: 1 }
                 }
             },
             plugins: {
@@ -577,7 +677,11 @@ function renderChartRatingVolume() {
                     titleFont: { family: 'Inter', weight: '700' },
                     bodyFont:  { family: 'Inter' },
                     callbacks: {
-                        label: (c) => `${c.dataset.label}: ${c.raw.y} ⭐ (${c.raw.x} ulasan)`
+                        title: (items) => items[0].dataset.label,
+                        label: (c) => [
+                            `Rata-rata rating: ${fmtAngka(c.raw.y, 2)}`,
+                            `Jumlah ulasan: ${fmtAngka(c.raw.x)}`
+                        ]
                     }
                 }
             }
@@ -609,7 +713,7 @@ function cekDataTren(canvas, months) {
     let pesan = "";
     if (months.length === 0) pesan = "Tidak ada data untuk filter ini.";
     else if (months.length < TREN_MIN_BULAN) {
-        pesan = `Data terlalu sedikit untuk membentuk tren: hanya ada ulasan pada bulan ${months[0]}. `
+        pesan = `Data terlalu sedikit untuk membentuk tren: hanya ada ulasan pada bulan ${fmtTanggal(months[0])}. `
               + `Dibutuhkan minimal ${TREN_MIN_BULAN} bulan berbeda.`;
     }
     box.classList.toggle('d-none', !!pesan);
@@ -645,7 +749,7 @@ function sentimenDatasets(rows, months) {
 function buatGrafikTren(canvas, months, datasets, yMax) {
     return new Chart(canvas, {
         type: 'line',
-        data: { labels: months, datasets },
+        data: { labels: months.map(m => fmtTanggal(m)), datasets },
         options: {
             responsive: true,
             maintainAspectRatio: false,
@@ -670,13 +774,15 @@ function buatGrafikTren(canvas, months, datasets, yMax) {
             },
             scales: {
                 x: {
-                    ticks: { font: { family: 'Inter', size: 11 } },
+                    title: judulSumbu('Bulan (estimasi)'),
+                    ticks: { font: { family: 'Inter', size: 12 } },
                     grid: { display: false }
                 },
                 y: {
+                    title: judulSumbu('Jumlah Ulasan'),
                     beginAtZero: true,
                     suggestedMax: yMax,
-                    ticks: { font: { family: 'Inter', size: 11 }, precision: 0 },
+                    ticks: { font: { family: 'Inter', size: 12 }, precision: 0 },
                     grid: { color: 'rgba(13, 71, 161, 0.08)' }
                 }
             }
@@ -834,14 +940,16 @@ function renderChartAspekStacked() {
             maintainAspectRatio: false,
             scales: {
                 x: {
+                    title: judulSumbu('Aspek'),
                     stacked: true,
-                    ticks: { font: { family: 'Inter', size: 11 }, maxRotation: 45, minRotation: 0 },
+                    ticks: { font: { family: 'Inter', size: 12 }, maxRotation: 45, minRotation: 0 },
                     grid: { display: false }
                 },
                 y: {
+                    title: judulSumbu('Jumlah Ulasan'),
                     stacked: true,
                     beginAtZero: true,
-                    ticks: { font: { family: 'Inter', size: 11 }, precision: 0 },
+                    ticks: { font: { family: 'Inter', size: 12 }, precision: 0 },
                     grid: { color: 'rgba(13, 71, 161, 0.08)' }
                 }
             },
@@ -1022,10 +1130,10 @@ function renderFilteredData(processedList, rawList) {
         tr.innerHTML = `
             <td>${index + 1}</td>
             <td><span class="fw-bold" style="color: var(--primary);">${escapeHtml(getPortName(row))}</span></td>
-            <td><small class="text-muted">${escapeHtml(row.tanggal_estimasi || row.tanggal || "-")}</small></td>
+            <td><small class="text-muted">${escapeHtml(row.tanggal_estimasi ? fmtTanggal(row.tanggal_estimasi) : (row.tanggal || "-"))}</small></td>
             <td class="text-nowrap"><span class="rating-badge">${escapeHtml(row.rating || "-")} <i class="fa-solid fa-star"></i></span></td>
             <td>${escapeHtml(row.review || row.final_text || "-")}</td>
-            <td><span class="badge ${badgeClass}">${rawSentiment || "BELUM"}</span></td>
+            <td><span class="badge ${badgeClass}">${escapeHtml(labelSentimen(rawSentiment))}</span></td>
         `;
         tbody.appendChild(tr);
     });
@@ -1041,7 +1149,7 @@ function renderFilteredData(processedList, rawList) {
         }
     });
 
-    const avgRating = ratingCount > 0 ? (ratingSum / ratingCount).toFixed(1) : 0;
+    const avgRating = ratingCount > 0 ? fmtAngka(ratingSum / ratingCount, 2) : 0;
 
     updateSummaryCounts(totalRaw, countPos, countNeg, countNet, avgRating);
     renderNegativeReviews(processedList);
@@ -1051,7 +1159,7 @@ function renderFilteredData(processedList, rawList) {
 function updateSummaryCounts(total, pos, neg, net, avgRating) {
     const setText = (id, val) => {
         const el = document.getElementById(id);
-        if (el) el.innerText = val;
+        if (el) el.innerText = typeof val === "number" ? fmtAngka(val) : val;
     };
     setText("kpiTotal", total);
     setText("kpiPositif", pos);
@@ -1090,7 +1198,7 @@ let activeSummarySentiment = "NEGATIF";
 const SUMMARY_META = {
     POSITIF: {
         label: "positif",
-        color: "var(--positif)",
+        color: "var(--positif-text)",
         bg: "rgba(0,184,9,0.09)",
         border: "rgba(0,184,9,0.3)",
         iconLeft: "fa-solid fa-thumbs-up",
@@ -1351,7 +1459,7 @@ const EVAL_CLASS_META = {
 
 function fmtScore(v) {
     const n = Number(v);
-    return Number.isFinite(n) ? (n * 100).toFixed(2) + "%" : "-";
+    return Number.isFinite(n) ? fmtAngka(n * 100, 2) + "%" : "-";
 }
 
 function renderEvaluation(r) {
@@ -1435,7 +1543,7 @@ function renderEvaluation(r) {
         if (share >= 0.5 && Number(r.accuracy) - Number(macro.f1_score) > 0.05) {
             const bMeta = EVAL_CLASS_META[biggest] || { label: biggest };
             note += ` Akurasi lebih tinggi dari F1 rata-rata makro karena kelas <b>${escapeHtml(bMeta.label)}</b> `
-                  + `mendominasi data uji (${(share * 100).toFixed(1)}%).`;
+                  + `mendominasi data uji (${fmtAngka(share * 100, 1)}%).`;
         }
         noteEl.innerHTML = note;
         noteEl.classList.remove("d-none");
@@ -1515,6 +1623,32 @@ function siapkanModelUji() {
     return modelUjiPromise;
 }
 
+const ARTI_PREDIKSI = {
+    POSITIF: "berisi pujian atau kepuasan",
+    NETRAL:  "berisi informasi, atau campuran pujian dan keluhan",
+    NEGATIF: "berisi keluhan atau kekecewaan"
+};
+const BATAS_YAKIN = 0.6; // di bawah ini hasil diberi peringatan "kurang yakin"
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.querySelectorAll(".contoh-btn").forEach(btn => btn.addEventListener("click", () => {
+        const input = document.getElementById("inputReview");
+        if (!input) return;
+        input.value = btn.dataset.contoh;
+        predictSingleText();
+    }));
+});
+
+// Satu baris batang persentase per kelas, warnanya sama dengan grafik dashboard.
+function barisProbabilitas(probabilities) {
+    return ["POSITIF", "NETRAL", "NEGATIF"].filter(k => k in (probabilities || {})).map(k => {
+        const persen = Number(probabilities[k]) * 100;
+        return `<div class="prob-row"><span>${labelSentimen(k)}</span>
+                    <div class="eval-bar"><span style="width:${persen}%; background:var(--${k.toLowerCase()});"></span></div>
+                    <span class="text-end">${fmtAngka(persen, 1)}%</span></div>`;
+    }).join("");
+}
+
 async function predictSingleText() {
     const inputEl   = document.getElementById("inputReview");
     const resultDiv = document.getElementById("singleResult");
@@ -1573,9 +1707,11 @@ async function predictSingleText() {
             const textColor = { "POSITIF": "var(--positif-text)", "NETRAL": "var(--netral-text)" }[pred] || color;
             const bg    = bgMap[pred]   || "rgba(13,71,161,0.08)";
 
-            const prob = data.probabilities
-                ? Object.entries(data.probabilities).map(([k, v]) => `${k}: ${(Number(v) * 100).toFixed(1)}%`).join(" | ")
-                : "";
+            const yakin = Number(data.probabilities && data.probabilities[pred]);
+            const arti = `<p class="mb-0 mt-2">Model menilai ulasan ini <strong>${ARTI_PREDIKSI[pred] || "tidak dikenal"}</strong>`
+                + (Number.isFinite(yakin) ? ` dengan keyakinan ${fmtAngka(yakin * 100, 1)}%.` : ".")
+                + (yakin < BATAS_YAKIN ? " Keyakinannya rendah, jadi sebaiknya baca ulang ulasannya." : "")
+                + `</p>`;
 
             resultDiv.className = "alert mt-3 mb-0 shadow-sm";
             resultDiv.style.backgroundColor = bg;
@@ -1588,13 +1724,13 @@ async function predictSingleText() {
                 const score = Number(item.score) || 0;
                 const scoreClass = score > 0 ? "text-success" : (score < 0 ? "text-danger" : "text-muted");
                 const meaning = score > 0 ? "positif" : (score < 0 ? "negatif" : "netral");
-                return `<li class="d-flex justify-content-between gap-3 py-1"><span><strong>${escapeHtml(item.word)}</strong> <small class="text-muted">×${Number(item.count) || 1}</small></span><span class="${scoreClass}">${score > 0 ? "+" : ""}${(score * 100).toFixed(1)} % · ${meaning}</span></li>`;
+                return `<li class="d-flex justify-content-between gap-3 py-1"><span><strong>${escapeHtml(item.word)}</strong> <small class="text-muted">×${Number(item.count) || 1}</small></span><span class="${scoreClass}">${score > 0 ? "+" : ""}${fmtAngka(score * 100, 1)} % · ${meaning}</span></li>`;
             }).join("");
-            resultDiv.innerHTML = `<strong>Hasil:</strong> <span class="badge fs-6" style="background-color:${textColor}; color:#fff;">${escapeHtml(pred)}</span>` +
+            resultDiv.innerHTML = `<strong>Hasil:</strong> <span class="badge fs-6" style="background-color:${textColor}; color:#fff;">${escapeHtml(labelSentimen(pred))}</span>` + arti +
+                `<div class="mt-2">${barisProbabilitas(data.probabilities)}</div>` +
                 (cleanText ? `<div class="mt-2"><strong>Teks bersih yang dianalisis:</strong> <span>${escapeHtml(cleanText)}</span></div>` : "") +
-                (prob ? `<br><small class="mt-2 d-block" style="color: var(--muted);">${escapeHtml(prob)}</small>` : "") +
                 `<div class="mt-2"><button type="button" class="btn btn-sm btn-outline-primary" data-detail-target="${detailId}" aria-expanded="false">Lihat detail per kata</button>` +
-                `<div id="${detailId}" class="d-none mt-2"><p class="small mb-1">Perubahan probabilitas kelas <strong>${escapeHtml(pred)}</strong> saat semua kemunculan kata dihapus satu per satu:</p>` +
+                `<div id="${detailId}" class="d-none mt-2"><p class="small mb-1">Perubahan probabilitas kelas <strong>${escapeHtml(labelSentimen(pred))}</strong> saat semua kemunculan kata dihapus satu per satu:</p>` +
                 `<ul class="list-unstyled mb-1">${wordRows || '<li class="small text-muted">Tidak ada skor kata.</li>'}</ul>` +
                 `<small class="text-muted">Skor positif berarti kata mendukung kelas hasil; skor negatif berarti kata mengurangi probabilitasnya. Skor ini menunjukkan sensitivitas model, bukan sebab-akibat, dan tidak dijumlahkan.</small></div></div>`;
             const detailButton = resultDiv.querySelector("[data-detail-target]");

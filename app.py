@@ -96,6 +96,12 @@ def _to_jsonable(value):
 def df_records(df):
     return [{k: _to_jsonable(v) for k, v in row.items()} for row in df.to_dict(orient="records")]
 
+def tanggal_pembaruan(df):
+    """Tanggal pengambilan data terakhir (YYYY-MM-DD) dari kolom `scraped_at`, atau None."""
+    if "scraped_at" not in df.columns: return None
+    waktu = pd.to_datetime(df["scraped_at"], errors="coerce", format="mixed").max()
+    return None if pd.isna(waktu) else waktu.strftime("%Y-%m-%d")
+
 def parse_ports_arg(ports_str):
     if not ports_str: return []
     return [p.strip() for p in ports_str.split(",") if p.strip()]
@@ -179,9 +185,11 @@ def get_data():
         if raw_path:
             try:
                 df_raw = pd.read_csv(raw_path).fillna("")
+                diperbarui = tanggal_pembaruan(df_raw)
                 df_raw = apply_data_filters(df_raw, ports, from_date, to_date)
                 result["raw"] = df_records(df_raw)
-                result["raw_meta"] = {"source": os.path.basename(raw_path), "count": int(len(df_raw))}
+                result["raw_meta"] = {"source": os.path.basename(raw_path), "count": int(len(df_raw)),
+                                      "terakhir_diperbarui": diperbarui}
             except Exception as e:
                 result["raw"] = []
                 result["raw_error"] = f"Gagal membaca raw CSV: {e}"
