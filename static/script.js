@@ -1,56 +1,61 @@
 /* =========================================================
-   LOGIKA LANDING PAGE (INDEX)
-   Multi-select pelabuhan memakai komponen yang sama dengan dashboard
-   (selectedPorts, renderPortChips, removePort, clearAllPorts).
+   FERRYPULSE — SCRIPT UTAMA (LANDING PAGE & DASHBOARD)
    ========================================================= */
-document.addEventListener("DOMContentLoaded", () => {
-    const btnMulai = document.getElementById('btnMulai');
-    if (!btnMulai) return;
 
-    btnMulai.addEventListener('click', function (e) {
-        const fromInput = document.getElementById('indexTanggalFrom');
-        const toInput   = document.getElementById('indexTanggalTo');
-        const from = fromInput.value;
-        const to   = toInput.value;
-        const todayStr = toLocalISODate(new Date());
+/* ============ KONSTANTA & HELPER BAKU PELABUHAN ============ */
+const PORT_ORDER = [
+    "Batam Centre",
+    "Harbour Bay",
+    "Nongsapura",
+    "Sekupang",
+    "Telaga Punggur"
+];
 
-        // 1. Tanggal 'Dari' tidak boleh melebihi hari ini
-        if (from && from > todayStr) {
-            e.preventDefault();
-            alert("Tanggal 'Dari' tidak boleh melebihi hari ini. (Input di-reset)");
-            fromInput.value = "";
-            return;
-        }
+function normalisasiNamaPelabuhan(nama) {
+    return String(nama ?? "")
+        .trim()
+        .replace(/\bbatam center\b/gi, "Batam Centre");
+}
 
-        // 2. Tanggal 'Sampai' tidak boleh melebihi hari ini
-        if (to && to > todayStr) {
-            e.preventDefault();
-            alert("Tanggal 'Sampai' tidak boleh melebihi hari ini. (Input di-reset)");
-            toInput.value = "";
-            return;
-        }
+function indeksPelabuhan(nama) {
+    const lower = normalisasiNamaPelabuhan(nama).toLowerCase();
+    const idx = PORT_ORDER.findIndex(p => lower.includes(p.toLowerCase()));
+    return idx === -1 ? PORT_ORDER.length : idx;
+}
 
-        // 3. Tanggal 'Dari' tidak boleh melebihi tanggal 'Sampai'
-        if (from && to && from > to) {
-            e.preventDefault();
-            alert("Tanggal 'Dari' tidak boleh melebihi tanggal 'Sampai'. (Input 'Sampai' di-reset)");
-            toInput.value = "";
-            return;
-        }
-
-        // Lolos validasi: simpan sebagai array JSON (format yang dibaca dashboard)
-        const portsArr = (selectedPorts.length === 0 || selectedPorts.includes("ALL"))
-            ? ["ALL"]
-            : selectedPorts;
-        localStorage.setItem('selectedPorts', JSON.stringify(portsArr));
-        localStorage.setItem('filterTanggalFrom', from || '');
-        localStorage.setItem('filterTanggalTo',   to   || '');
+function urutkanPelabuhan(daftar, ambilNama = item => item) {
+    return [...daftar].sort((a, b) => {
+        const namaA = normalisasiNamaPelabuhan(ambilNama(a));
+        const namaB = normalisasiNamaPelabuhan(ambilNama(b));
+        const diff = indeksPelabuhan(namaA) - indeksPelabuhan(namaB);
+        return diff !== 0 ? diff : namaA.localeCompare(namaB, "id");
     });
-});
+}
 
-/* =========================================================
-   LOGIKA DASHBOARD
-   ========================================================= */
+function urutkanOpsiDropdownPelabuhan(selectEl) {
+    if (!selectEl) return;
+    const nilaiAktif = selectEl.value;
+    const options = Array.from(selectEl.options);
+    const placeholder = [];
+    const opsiSemua = [];
+    const opsiPelabuhan = [];
+
+    options.forEach(opt => {
+        if (opt.value === "") placeholder.push(opt);
+        else if (opt.value === "ALL") opsiSemua.push(opt);
+        else {
+            opt.textContent = normalisasiNamaPelabuhan(opt.textContent);
+            opsiPelabuhan.push(opt);
+        }
+    });
+
+    const terurut = urutkanPelabuhan(opsiPelabuhan, opt => opt.value || opt.textContent);
+    selectEl.innerHTML = "";
+    [...placeholder, ...opsiSemua, ...terurut].forEach(opt => selectEl.appendChild(opt));
+    selectEl.value = nilaiAktif;
+}
+
+/* ============ STATE GLOBAL ============ */
 let selectedPorts = [];
 let rawReviewData = [];
 let processedReviewData = [];
@@ -64,7 +69,12 @@ let chartTrenSentimen = null;
 let chartTrenSentimenPort = [];
 let chartAspekStacked = null;
 
-/* ============ PALET WARNA ============ */
+let dataRequestSeq = 0;
+let chartRequestSeq = 0;
+let wordcloudRequestSeq = 0;
+let heatmapImages = null;
+
+/* ============ PALET WARNA & ALT TEXT GRAFIK ============ */
 const COLORS = {
     primary:   "#0D47A1",
     secondary: "#2196F3",
@@ -80,25 +90,94 @@ const COLORS = {
 const PORT_COLORS = {
     "Batam Centre":   "#0D47A1",
     "Harbour Bay":    "#1565C0",
-    "Telaga Punggur": "#1976D2",
     "Nongsapura":     "#42A5F5",
     "Sekupang":       "#90CAF9",
+    "Telaga Punggur": "#1976D2",
     "Default":        "#2196F3"
+};
+
+const CHART_IMAGE_ALT = {
+    imgWordcloud: "Word Cloud kata yang paling sering muncul pada ulasan pelabuhan sesuai filter aktif",
+    imgHeatmap: {
+        pelabuhan: "Heatmap distribusi sentimen ulasan per pelabuhan sesuai filter aktif",
+        aspek:     "Heatmap distribusi sentimen ulasan per aspek layanan sesuai filter aktif"
+    },
+    imgConfusion: "Confusion Matrix hasil evaluasi global model klasifikasi sentimen SVM pada data uji"
 };
 
 function getColorForPort(portName) {
     if (!portName) return PORT_COLORS["Default"];
+    const normalized = normalisasiNamaPelabuhan(portName).toLowerCase();
     for (const key in PORT_COLORS) {
-        if (portName.toLowerCase().includes(key.toLowerCase())) {
+        if (key !== "Default" && normalized.includes(key.toLowerCase())) {
             return PORT_COLORS[key];
         }
     }
     return PORT_COLORS["Default"];
 }
 
+function setCanvasA11y(canvas, label) {
+    if (!canvas) return;
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", label);
+}
+
+function initDecorativeIconsA11y() {
+    document.querySelectorAll("i[class*='fa-']").forEach(icon => {
+        if (!icon.hasAttribute("aria-hidden") && !icon.hasAttribute("aria-label")) {
+            icon.setAttribute("aria-hidden", "true");
+        }
+    });
+}
+
+function initKeyboardRawTableToggle() {
+    const candidates = Array.from(
+        document.querySelectorAll("[data-bs-toggle='collapse'], [onclick], .raw-data-toggle, #toggleRawData, #btnToggleRawReviews")
+    );
+    const target = candidates.find(el =>
+        (el.textContent || "").toLowerCase().includes("lihat data ulasan mentah")
+    );
+    if (!target) return;
+
+    const tag = target.tagName.toLowerCase();
+    if (tag !== "button" && tag !== "summary" && !(tag === "a" && target.hasAttribute("href"))) {
+        if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "0");
+        if (!target.hasAttribute("role")) target.setAttribute("role", "button");
+        target.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                target.click();
+            }
+        });
+    }
+
+    const targetSelector = target.getAttribute("data-bs-target") || target.getAttribute("aria-controls");
+    if (targetSelector) {
+        const panel = targetSelector.startsWith("#")
+            ? document.querySelector(targetSelector)
+            : document.getElementById(targetSelector);
+        if (panel) {
+            panel.addEventListener("shown.bs.collapse", () => target.setAttribute("aria-expanded", "true"));
+            panel.addEventListener("hidden.bs.collapse", () => target.setAttribute("aria-expanded", "false"));
+        }
+    }
+}
+
+/* ============ SAFE STORAGE ============ */
+function bacaStorage(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+}
+
+function simpanStorage(key, value) {
+    try { localStorage.setItem(key, value); } catch (e) { /* mode privat */ }
+}
+
 /* ============ FORMAT ANGKA & TANGGAL (seragam di semua halaman) ============ */
 function fmtAngka(n, desimal = 0) {
-    return Number(n).toLocaleString("id-ID", { minimumFractionDigits: desimal, maximumFractionDigits: desimal });
+    return Number(n).toLocaleString("id-ID", {
+        minimumFractionDigits: desimal,
+        maximumFractionDigits: desimal
+    });
 }
 
 // "2026-10-29" -> "29 Okt 2026"; "2026-10" -> "Okt 2026". Teks lain dikembalikan apa adanya.
@@ -106,7 +185,12 @@ function fmtTanggal(iso, opsi = {}) {
     const m = String(iso ?? "").match(/^(\d{4})-(\d{2})(?:-(\d{2}))?/);
     if (!m) return String(iso ?? "");
     const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3] || 1));
-    return d.toLocaleDateString("id-ID", { day: m[3] ? "numeric" : undefined, month: "short", year: "numeric", ...opsi });
+    return d.toLocaleDateString("id-ID", {
+        day: m[3] ? "numeric" : undefined,
+        month: "short",
+        year: "numeric",
+        ...opsi
+    });
 }
 
 function labelSentimen(s) {
@@ -123,173 +207,446 @@ if (window.Chart) { // halaman landing tidak memuat Chart.js
     Chart.defaults.font.size = 12;
 }
 
-/* ============ VALIDASI TANGGAL ============ */
-function validateDates(fromISO, toISO) {
-    const errorDiv = document.getElementById("dateErrorMsg");
-    const fromInput = document.getElementById("filterTanggalFrom");
-    const toInput = document.getElementById("filterTanggalTo");
+/* ============ HELPER TANGGAL AMAN & PRESET CEPAT ============ */
+// Pengurang bulan aman dari overflow tanggal 31 (mis. 31 Mar - 1 bln -> 28/29 Feb)
+function kurangiBulanAman(tanggalDasar, jumlahBulan) {
+    const tahun = tanggalDasar.getFullYear();
+    const bulan = tanggalDasar.getMonth();
+    const hari  = tanggalDasar.getDate();
+    const hasil = new Date(tahun, bulan - jumlahBulan, 1);
+    const hariTerakhir = new Date(hasil.getFullYear(), hasil.getMonth() + 1, 0).getDate();
+    hasil.setDate(Math.min(hari, hariTerakhir));
+    return hasil;
+}
 
-    if (!errorDiv || !fromInput || !toInput) return true;
+function getActiveDateInputs() {
+    const dashFrom = document.getElementById("filterTanggalFrom");
+    const dashTo   = document.getElementById("filterTanggalTo");
+    if (dashFrom && dashTo) {
+        return {
+            scope: "dashboard",
+            fromInput: dashFrom,
+            toInput: dashTo,
+            errorDiv: document.getElementById("dateErrorMsg")
+        };
+    }
+    const idxFrom = document.getElementById("indexTanggalFrom");
+    const idxTo   = document.getElementById("indexTanggalTo");
+    if (idxFrom && idxTo) {
+        return {
+            scope: "index",
+            fromInput: idxFrom,
+            toInput: idxTo,
+            errorDiv: getOrCreateErrorEl("indexDateErrorMsg", idxTo.closest(".row") || idxTo, "text-danger small mt-2")
+        };
+    }
+    return null;
+}
 
-    // 1. Reset tampilan error setiap kali fungsi dipanggil
-    errorDiv.style.display = "none";
+function highlightActivePreset(presetValue) {
+    document.querySelectorAll("[data-preset]").forEach(btn => {
+        const aktif = Boolean(presetValue && btn.dataset.preset === presetValue);
+        btn.classList.toggle("active", aktif);
+        btn.setAttribute("aria-pressed", String(aktif));
+    });
+}
+
+function terapkanPresetTanggal(preset) {
+    const ctx = getActiveDateInputs();
+    if (!ctx) return;
+
+    const hariIni = new Date();
+    hariIni.setHours(0, 0, 0, 0);
+
+    if (preset === "all") {
+        ctx.fromInput.value = "";
+        ctx.toInput.value   = "";
+    } else if (preset === "30d") {
+        const mulai = new Date(hariIni.getFullYear(), hariIni.getMonth(), hariIni.getDate() - 30);
+        ctx.fromInput.value = toLocalISODate(mulai);
+        ctx.toInput.value   = toLocalISODate(hariIni);
+    } else if (preset === "6m") {
+        ctx.fromInput.value = toLocalISODate(kurangiBulanAman(hariIni, 6));
+        ctx.toInput.value   = toLocalISODate(hariIni);
+    } else if (preset === "1y") {
+        ctx.fromInput.value = toLocalISODate(kurangiBulanAman(hariIni, 12));
+        ctx.toInput.value   = toLocalISODate(hariIni);
+    } else {
+        return;
+    }
+
+    highlightActivePreset(preset);
+    if (ctx.scope === "dashboard") {
+        updateFilterState();
+    } else {
+        validateDates(ctx.fromInput.value || null, ctx.toInput.value || null, ctx);
+    }
+}
+
+function initDatePresets() {
+    document.querySelectorAll("[data-preset]").forEach(btn => {
+        btn.addEventListener("click", () => terapkanPresetTanggal(btn.dataset.preset));
+    });
+    // ... sisa kode di bawahnya biarkan tetap sama
+
+    const ctx = getActiveDateInputs();
+    if (!ctx) return;
+
+    const handleManualChange = () => {
+        highlightActivePreset(!ctx.fromInput.value && !ctx.toInput.value ? "all" : "");
+        if (ctx.scope === "index") {
+            validateDates(ctx.fromInput.value || null, ctx.toInput.value || null, ctx);
+        }
+    };
+
+    ctx.fromInput.addEventListener("change", handleManualChange);
+    ctx.toInput.addEventListener("change", handleManualChange);
+}
+
+/* ============ PESAN ERROR INLINE (ROLE="ALERT") ============ */
+function getOrCreateErrorEl(id, anchorEl, className = "text-danger small mt-1") {
+    let el = document.getElementById(id);
+    if (el) return el;
+    if (!anchorEl) return null;
+
+    el = document.createElement("div");
+    el.id = id;
+    el.className = className;
+    el.style.display = "none";
+    el.setAttribute("role", "alert");
+    el.setAttribute("aria-live", "assertive");
+    el.innerHTML = "<span></span>";
+    anchorEl.insertAdjacentElement("afterend", el);
+    return el;
+}
+
+function setPortError(pesan) {
+    const container = document.getElementById("selectedPortsContainer");
+    const selectEl  = document.getElementById("filterPelabuhanSelect");
+    const errorEl   = getOrCreateErrorEl("portErrorMsg", container, "text-danger small mt-1");
+
+    if (errorEl) {
+        errorEl.setAttribute("role", "alert");
+        errorEl.setAttribute("aria-live", "assertive");
+        const target = errorEl.querySelector("span") || errorEl;
+        target.textContent = pesan || "";
+        errorEl.style.display = pesan ? "block" : "none";
+    }
+    if (selectEl) {
+        if (pesan) selectEl.setAttribute("aria-invalid", "true");
+        else selectEl.removeAttribute("aria-invalid");
+    }
+}
+
+/* ============ VALIDASI TANGGAL (TERPADU: LANDING & DASHBOARD) ============ */
+function validateDates(fromISO, toISO, opts = {}) {
+    const errorDiv  = opts.errorDiv  || document.getElementById("dateErrorMsg");
+    const fromInput = opts.fromInput || document.getElementById("filterTanggalFrom");
+    const toInput   = opts.toInput   || document.getElementById("filterTanggalTo");
+
+    if (!fromInput || !toInput) return true;
+
+    const targetErrorDiv = errorDiv || getOrCreateErrorEl(
+        "dateErrorMsg",
+        toInput.closest(".row") || toInput,
+        "text-danger small mt-2"
+    );
+
+    if (targetErrorDiv) {
+        targetErrorDiv.setAttribute("role", "alert");
+        targetErrorDiv.setAttribute("aria-live", "assertive");
+        targetErrorDiv.style.display = "none";
+    }
+
     fromInput.classList.remove("date-error-active");
     toInput.classList.remove("date-error-active");
+    fromInput.removeAttribute("aria-invalid");
+    toInput.removeAttribute("aria-invalid");
 
     if (!fromISO && !toISO) return true;
 
     const todayStr = toLocalISODate(new Date());
-    const errorSpan = errorDiv.querySelector('span');
-    let isInvalid = false;
+    const tampilkanPesan = (pesan) => {
+        if (!targetErrorDiv) return;
+        const textTarget = targetErrorDiv.querySelector("span") || targetErrorDiv;
+        textTarget.textContent = pesan;
+        targetErrorDiv.style.display = "block";
+    };
 
-    // 2. Cek Tanggal 'Dari' melebihi hari ini
+    // 1. Tanggal 'Dari' tidak boleh melebihi hari ini
     if (fromISO && fromISO > todayStr) {
-        errorDiv.style.display = "block";
-        errorSpan.innerText = "Tanggal 'Dari' tidak boleh melebihi hari ini. (Input di-reset)";
+        tampilkanPesan("Tanggal 'Dari' tidak boleh melebihi hari ini. (Input di-reset)");
         fromInput.classList.add("date-error-active");
-        fromInput.value = ""; // RESET INPUT
-        isInvalid = true;
-    }
-    // 3. Cek Tanggal 'Sampai' melebihi hari ini
-    else if (toISO && toISO > todayStr) {
-        errorDiv.style.display = "block";
-        errorSpan.innerText = "Tanggal 'Sampai' tidak boleh melebihi hari ini. (Input di-reset)";
-        toInput.classList.add("date-error-active");
-        toInput.value = ""; // RESET INPUT
-        isInvalid = true;
-    }
-    // 4. Cek Tanggal 'Dari' melebihi Tanggal 'Sampai'
-    else if (fromISO && toISO && fromISO > toISO) {
-        errorDiv.style.display = "block";
-        errorSpan.innerText = "Tanggal 'Dari' tidak boleh melebihi tanggal 'Sampai'. (Input 'Sampai' di-reset)";
-        fromInput.classList.add("date-error-active");
-        toInput.classList.add("date-error-active");
-        toInput.value = ""; // RESET INPUT YANG SALAH
-        isInvalid = true;
+        fromInput.setAttribute("aria-invalid", "true");
+        fromInput.value = "";
+        return false;
     }
 
-    return !isInvalid;
+    // 2. Tanggal 'Sampai' tidak boleh melebihi hari ini
+    if (toISO && toISO > todayStr) {
+        tampilkanPesan("Tanggal 'Sampai' tidak boleh melebihi hari ini. (Input di-reset)");
+        toInput.classList.add("date-error-active");
+        toInput.setAttribute("aria-invalid", "true");
+        toInput.value = "";
+        return false;
+    }
+
+    // 3. Tanggal 'Dari' tidak boleh melebihi tanggal 'Sampai'
+    if (fromISO && toISO && fromISO > toISO) {
+        tampilkanPesan("Tanggal 'Dari' tidak boleh melebihi tanggal 'Sampai'. (Input 'Sampai' di-reset)");
+        fromInput.classList.add("date-error-active");
+        toInput.classList.add("date-error-active");
+        fromInput.setAttribute("aria-invalid", "true");
+        toInput.setAttribute("aria-invalid", "true");
+        toInput.value = "";
+        return false;
+    }
+
+    return true;
 }
+
+/* ============ STATE TOMBOL MULAI ANALISIS (DISABLED vs LOADING) ============ */
+function syncBtnMulaiDisabledState() {
+    const btnMulai = document.getElementById("btnMulai");
+    if (!btnMulai || btnMulai.classList.contains("is-loading")) return;
+    btnMulai.disabled = selectedPorts.length === 0;
+}
+
+function setBtnMulaiLoading(isLoading) {
+    const btnMulai = document.getElementById("btnMulai");
+    if (!btnMulai) return;
+
+    if (!btnMulai.dataset.originalHtml) {
+        btnMulai.dataset.originalHtml = btnMulai.innerHTML;
+    }
+
+    if (isLoading) {
+        btnMulai.disabled = true;
+        btnMulai.classList.add("is-loading");
+        btnMulai.setAttribute("aria-busy", "true");
+        btnMulai.innerHTML =
+            '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>Memproses...';
+    } else {
+        btnMulai.classList.remove("is-loading");
+        btnMulai.removeAttribute("aria-busy");
+        btnMulai.innerHTML = btnMulai.dataset.originalHtml;
+        btnMulai.disabled = selectedPorts.length === 0;
+    }
+}
+
+/* =========================================================
+   LOGIKA LANDING PAGE (INDEX)
+   ========================================================= */
+document.addEventListener("DOMContentLoaded", () => {
+    const btnMulai = document.getElementById("btnMulai");
+    if (!btnMulai) return;
+
+    if (!btnMulai.dataset.originalHtml) {
+        btnMulai.dataset.originalHtml = btnMulai.innerHTML;
+    }
+
+    btnMulai.addEventListener("click", function (e) {
+        if (btnMulai.classList.contains("is-loading")) {
+            e.preventDefault();
+            return;
+        }
+
+        // 1. Validasi pilihan pelabuhan tidak boleh kosong
+        if (selectedPorts.length === 0) {
+            e.preventDefault();
+            setPortError('Pilih minimal satu pelabuhan atau "Semua Pelabuhan".');
+            const selectEl = document.getElementById("filterPelabuhanSelect");
+            if (selectEl) selectEl.focus();
+            syncBtnMulaiDisabledState();
+            return;
+        }
+        setPortError("");
+
+        // 2. Validasi tanggal inline (menggantikan alert())
+        const fromInput = document.getElementById("indexTanggalFrom");
+        const toInput   = document.getElementById("indexTanggalTo");
+        const from = fromInput ? fromInput.value : "";
+        const to   = toInput   ? toInput.value   : "";
+
+        if (fromInput && toInput) {
+            const errorDiv = getOrCreateErrorEl(
+                "indexDateErrorMsg",
+                toInput.closest(".row") || toInput,
+                "text-danger small mt-2"
+            );
+            if (!validateDates(from || null, to || null, { fromInput, toInput, errorDiv })) {
+                e.preventDefault();
+                return;
+            }
+        }
+
+        // 3. Simpan pilihan (terurut PORT_ORDER) dan masuk state loading sebelum navigasi
+        const portsArr = selectedPorts.includes("ALL")
+            ? ["ALL"]
+            : urutkanPelabuhan(selectedPorts);
+
+        simpanStorage("selectedPorts", JSON.stringify(portsArr));
+        simpanStorage("filterTanggalFrom", from || "");
+        simpanStorage("filterTanggalTo",   to   || "");
+
+        setBtnMulaiLoading(true);
+
+        // Jika masih berupa <a> dengan href, biarkan browser bernavigasi sambil menampilkan spinner
+        if (btnMulai.tagName.toLowerCase() !== "a" || !btnMulai.getAttribute("href")) {
+            e.preventDefault();
+            const targetUrl = btnMulai.dataset.href || btnMulai.getAttribute("href") || "/dashboard";
+            window.location.href = targetUrl;
+        }
+    });
+});
+
+// Reset state loading saat user kembali lewat tombol Back (bfcache)
+window.addEventListener("pageshow", () => {
+    setBtnMulaiLoading(false);
+    syncBtnMulaiDisabledState();
+});
 
 /* ============ SIDEBAR TOGGLE ============ */
 function initSidebar() {
-    const sidebar  = document.getElementById('sidebar-wrapper');
-    const overlay  = document.getElementById('sidebarOverlay');
-    const toggle   = document.getElementById('sidebarToggle');
-    const closeBtn = document.getElementById('sidebarClose');
+    const sidebar  = document.getElementById("sidebar-wrapper");
+    const overlay  = document.getElementById("sidebarOverlay");
+    const toggle   = document.getElementById("sidebarToggle");
+    const closeBtn = document.getElementById("sidebarClose");
 
     if (!sidebar) return;
 
     function openSidebar() {
-        sidebar.classList.add('show');
-        if (overlay) overlay.classList.add('show');
-        document.body.style.overflow = 'hidden';
+        sidebar.classList.add("show");
+        if (overlay) overlay.classList.add("show");
+        document.body.style.overflow = "hidden";
+        if (toggle) toggle.setAttribute("aria-expanded", "true");
+        if (closeBtn) closeBtn.focus();
     }
 
-    function closeSidebar() {
-        sidebar.classList.remove('show');
-        if (overlay) overlay.classList.remove('show');
-        document.body.style.overflow = '';
+    function closeSidebar(kembalikanFokus = false) {
+        const sedangTerbuka = sidebar.classList.contains("show");
+        sidebar.classList.remove("show");
+        if (overlay) overlay.classList.remove("show");
+        document.body.style.overflow = "";
+        if (toggle) toggle.setAttribute("aria-expanded", "false");
+        if (kembalikanFokus && sedangTerbuka && toggle) toggle.focus();
     }
 
-    if (toggle)   toggle.addEventListener('click', openSidebar);
-    if (closeBtn) closeBtn.addEventListener('click', closeSidebar);
-    if (overlay)  overlay.addEventListener('click', closeSidebar);
+    if (toggle)   toggle.addEventListener("click", openSidebar);
+    if (closeBtn) closeBtn.addEventListener("click", () => closeSidebar(true));
+    if (overlay)  overlay.addEventListener("click", () => closeSidebar(false));
 
-    document.querySelectorAll('#sidebar-menu .list-group-item').forEach(item => {
-        item.addEventListener('click', () => {
-            if (window.innerWidth < 992) closeSidebar();
+    document.querySelectorAll("#sidebar-menu .list-group-item").forEach(item => {
+        item.addEventListener("click", () => {
+            if (window.innerWidth < 992) closeSidebar(false);
         });
     });
 
-    window.addEventListener('resize', () => {
-        if (window.innerWidth >= 992) closeSidebar();
+    window.addEventListener("resize", () => {
+        if (window.innerWidth >= 992) closeSidebar(false);
     });
 
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeSidebar();
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") closeSidebar(true);
     });
 }
 
-document.addEventListener('DOMContentLoaded', initSidebar);
+document.addEventListener("DOMContentLoaded", initSidebar);
 
 /* ============ Cara Baca Dashboard ============ */
-document.addEventListener('DOMContentLoaded', () => {
-    const box = document.getElementById('caraBaca');
+document.addEventListener("DOMContentLoaded", () => {
+    const box = document.getElementById("caraBaca");
     if (!box) return;
-    try { if (localStorage.getItem('caraBacaDitutup') === '1') box.open = false; } catch (e) { /* mode privat */ }
-    box.addEventListener('toggle', () => {
-        try { localStorage.setItem('caraBacaDitutup', box.open ? '0' : '1'); } catch (e) { /* mode privat */ }
+    if (bacaStorage("caraBacaDitutup") === "1") box.open = false;
+    box.addEventListener("toggle", () => {
+        simpanStorage("caraBacaDitutup", box.open ? "0" : "1");
     });
 });
 
 /* ============ Navigasi SPA ============ */
 function switchPage(pageId, element) {
-    document.querySelectorAll('.app-page').forEach(el => el.classList.add('d-none'));
-    const target = document.getElementById('page-' + pageId);
-    if (target) target.classList.remove('d-none');
+    document.querySelectorAll(".app-page").forEach(el => el.classList.add("d-none"));
+    const target = document.getElementById("page-" + pageId);
+    if (target) target.classList.remove("d-none");
 
-    document.querySelectorAll('#sidebar-menu .list-group-item').forEach(el => {
-        el.classList.remove('active', 'text-muted');
-        el.classList.add('text-muted');
+    document.querySelectorAll("#sidebar-menu .list-group-item").forEach(el => {
+        el.classList.remove("active", "text-muted");
+        el.classList.add("text-muted");
+        el.removeAttribute("aria-current");
     });
-    element.classList.remove('text-muted');
-    element.classList.add('active');
-
-    if (window.innerWidth < 992) {
-        const sidebar = document.getElementById('sidebar-wrapper');
-        const overlay = document.getElementById('sidebarOverlay');
-        if (sidebar) sidebar.classList.remove('show');
-        if (overlay) overlay.classList.remove('show');
-        document.body.style.overflow = '';
+    if (element) {
+        element.classList.remove("text-muted");
+        element.classList.add("active");
+        element.setAttribute("aria-current", "page");
     }
 
-    if (pageId === 'popularitas') { renderChartPopularitas(); renderChartRatingVolume(); }
-    if (pageId === 'tren')        { renderChartTrenVolume(); renderChartTrenSentimen(); renderChartTrenAspek(); }
-    if (pageId === 'aspek')       { renderChartAspekStacked(); }
-    // Skor evaluasi (evaluation.json) dimuat sekali saat halaman Sentimen & Evaluasi dibuka
-    if (pageId === 'sentimen')    { loadEvaluation(); }
-    // Muat model hanya saat halaman Uji Sentimen dibuka
-    if (pageId === 'uji')         { siapkanModelUji(); }
+    if (window.innerWidth < 992) {
+        const sidebar = document.getElementById("sidebar-wrapper");
+        const overlay = document.getElementById("sidebarOverlay");
+        if (sidebar) sidebar.classList.remove("show");
+        if (overlay) overlay.classList.remove("show");
+        document.body.style.overflow = "";
+    }
+
+    if (pageId === "popularitas") { renderChartPopularitas(); renderChartRatingVolume(); }
+    if (pageId === "tren")        { renderChartTrenVolume(); renderChartTrenSentimen(); renderChartTrenAspek(); }
+    if (pageId === "aspek")       { renderChartAspekStacked(); }
+    if (pageId === "sentimen")    { loadEvaluation(); }
+    if (pageId === "uji")         { siapkanModelUji(); }
 }
 
-/* ============ Inisialisasi Dashboard ============ */
+/* ============ Inisialisasi Dashboard & Shared Filter ============ */
 document.addEventListener("DOMContentLoaded", () => {
-    const tableBody = document.getElementById("tableBody");
+    const tableBody  = document.getElementById("tableBody");
     const portSelect = document.getElementById("filterPelabuhanSelect");
+    const chipsBox   = document.getElementById("selectedPortsContainer");
+
+    // Seragamkan urutan opsi dropdown pelabuhan sesuai PORT_ORDER
+    urutkanOpsiDropdownPelabuhan(portSelect);
+
+    // Delegasi klik tombol hapus (x) pada chip pelabuhan
+    if (chipsBox) {
+        chipsBox.addEventListener("click", (e) => {
+            const removeBtn = e.target.closest(".remove-chip");
+            if (!removeBtn) return;
+            removePort(removeBtn.dataset.port);
+        });
+    }
 
     if (tableBody) {
-        const savedPortsStr = localStorage.getItem("selectedPorts");
-        const savedFrom = localStorage.getItem("filterTanggalFrom");
-        const savedTo   = localStorage.getItem("filterTanggalTo");
+        const savedPortsStr = bacaStorage("selectedPorts");
+        const savedFrom = bacaStorage("filterTanggalFrom");
+        const savedTo   = bacaStorage("filterTanggalTo");
 
         if (savedPortsStr) {
             try { selectedPorts = JSON.parse(savedPortsStr); }
             catch (e) { selectedPorts = []; }
         }
-        if (!selectedPorts || selectedPorts.length === 0) {
+        if (!Array.isArray(selectedPorts) || selectedPorts.length === 0) {
             selectedPorts = ["ALL"];
         }
 
-        if (savedFrom) document.getElementById("filterTanggalFrom").value = savedFrom;
-        if (savedTo)   document.getElementById("filterTanggalTo").value   = savedTo;
+        const dashFrom = document.getElementById("filterTanggalFrom");
+        const dashTo   = document.getElementById("filterTanggalTo");
+        if (savedFrom && dashFrom) dashFrom.value = savedFrom;
+        if (savedTo   && dashTo)   dashTo.value   = savedTo;
 
+        highlightActivePreset(!savedFrom && !savedTo ? "all" : "");
         renderPortChips();
-        
-        // Panggil validasi terlebih dahulu sebelum memuat data awal
+
         if (validateDates(savedFrom, savedTo)) {
             loadAllData();
         }
-
     } else {
         // Landing page: mulai dari "Semua Pelabuhan (Default)"
         selectedPorts = ["ALL"];
+        highlightActivePreset("all");
         renderPortChips();
+        syncBtnMulaiDisabledState();
     }
 
-    // Dropdown multi-pelabuhan: dipakai bersama oleh landing page dan dashboard
     if (portSelect) {
-        portSelect.addEventListener('change', function() {
+        portSelect.addEventListener("change", function () {
             const val = this.value;
             if (!val) return;
 
@@ -302,9 +659,14 @@ document.addEventListener("DOMContentLoaded", () => {
                 }
             }
             this.value = "";
+            setPortError("");
             updateFilterState();
         });
     }
+
+    initDatePresets();
+    initKeyboardRawTableToggle();
+    initDecorativeIconsA11y();
 });
 
 /* ============ Manajemen Multi-Select ============ */
@@ -314,82 +676,124 @@ function renderPortChips() {
 
     container.innerHTML = "";
 
-    if (selectedPorts.length === 0 || (selectedPorts.length === 1 && selectedPorts[0] === "ALL")) {
-        container.innerHTML = `<span class="badge bg-secondary opacity-75">Semua Pelabuhan (Default)</span>`;
+    if (selectedPorts.length === 0) {
+        const empty = document.createElement("span");
+        empty.className = "text-muted small fst-italic";
+        empty.textContent = "Belum ada pelabuhan dipilih.";
+        container.appendChild(empty);
         return;
     }
 
-    selectedPorts.forEach(port => {
+    if (selectedPorts.length === 1 && selectedPorts[0] === "ALL") {
+        container.innerHTML = '<span class="badge bg-secondary opacity-75">Semua Pelabuhan (Default)</span>';
+        return;
+    }
+
+    urutkanPelabuhan(selectedPorts).forEach(port => {
+        const namaTampil = normalisasiNamaPelabuhan(port);
         const chip = document.createElement("div");
         chip.className = "port-chip";
-        chip.innerHTML = `
-            ${escapeHtml(port)}
-            <span class="remove-chip" onclick="removePort('${escapeHtml(port)}')">&times;</span>
-        `;
+
+        const labelSpan = document.createElement("span");
+        labelSpan.textContent = namaTampil;
+
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "remove-chip";
+        removeBtn.dataset.port = port;
+        removeBtn.setAttribute("aria-label", `Hapus ${namaTampil}`);
+        removeBtn.innerHTML = "×";
+
+        chip.append(labelSpan, removeBtn);
         container.appendChild(chip);
     });
 }
 
 function removePort(portToRemove) {
     selectedPorts = selectedPorts.filter(p => p !== portToRemove);
-    if (selectedPorts.length === 0) selectedPorts = ["ALL"];
     updateFilterState();
 }
 
 function clearAllPorts() {
-    selectedPorts = ["ALL"];
+    selectedPorts = [];
+    const portSelect = document.getElementById("filterPelabuhanSelect");
+    if (portSelect) portSelect.value = "";
     updateFilterState();
 }
 
 function resetTanggalFilter() {
-    document.getElementById("filterTanggalFrom").value = "";
-    document.getElementById("filterTanggalTo").value = "";
+    const dashFrom = document.getElementById("filterTanggalFrom");
+    const dashTo   = document.getElementById("filterTanggalTo");
+    if (dashFrom) dashFrom.value = "";
+    if (dashTo)   dashTo.value   = "";
+    highlightActivePreset("all");
     updateFilterState();
 }
 
 function updateFilterState() {
-    // Landing page tidak punya filter tanggal dashboard: cukup perbarui chip pelabuhan
-    if (!document.getElementById("filterTanggalFrom")) {
-        renderPortChips();
-        return;
-    }
-
-    const fromISO = document.getElementById("filterTanggalFrom").value || null;
-    const toISO   = document.getElementById("filterTanggalTo").value || null;
-
-    // Panggil validasi. Jika gagal (false), hentikan proses (TOLAK fetch data)
-    if (!validateDates(fromISO, toISO)) {
-        return; 
-    }
-
-    // Jika valid, simpan ke localStorage dan muat data
-    localStorage.setItem("selectedPorts", JSON.stringify(selectedPorts));
-    localStorage.setItem("filterTanggalFrom", fromISO || "");
-    localStorage.setItem("filterTanggalTo",   toISO   || "");
-
     renderPortChips();
+
+    if (selectedPorts.length === 0) {
+        setPortError('Pilih minimal satu pelabuhan atau "Semua Pelabuhan".');
+    } else {
+        setPortError("");
+    }
+
+    syncBtnMulaiDisabledState();
+
+    // Landing page tidak punya filter tanggal dashboard: berhenti setelah update chip & error
+    const dashFrom = document.getElementById("filterTanggalFrom");
+    const dashTo   = document.getElementById("filterTanggalTo");
+    if (!dashFrom || !dashTo) return;
+
+    // Dashboard: jangan fetch data jika belum ada pelabuhan dipilih
+    if (selectedPorts.length === 0) return;
+
+    const fromISO = dashFrom.value || null;
+    const toISO   = dashTo.value   || null;
+
+    if (!validateDates(fromISO, toISO)) return;
+
+    const portsToSave = selectedPorts.includes("ALL") ? ["ALL"] : urutkanPelabuhan(selectedPorts);
+    simpanStorage("selectedPorts", JSON.stringify(portsToSave));
+    simpanStorage("filterTanggalFrom", fromISO || "");
+    simpanStorage("filterTanggalTo",   toISO   || "");
+
     loadAllData();
 }
 
 /* ============ Pemanggilan Data ============ */
 async function loadAllData() {
-    // Validasi pengaman ganda sebelum fetch
-    const checkFrom = document.getElementById("filterTanggalFrom").value || null;
-    const checkTo = document.getElementById("filterTanggalTo").value || null;
+    if (selectedPorts.length === 0) {
+        setPortError('Pilih minimal satu pelabuhan atau "Semua Pelabuhan".');
+        return;
+    }
+
+    const dashFrom = document.getElementById("filterTanggalFrom");
+    const dashTo   = document.getElementById("filterTanggalTo");
+    const checkFrom = dashFrom ? (dashFrom.value || null) : null;
+    const checkTo   = dashTo   ? (dashTo.value   || null) : null;
     if (!validateDates(checkFrom, checkTo)) return;
 
+    const mySeq = ++dataRequestSeq;
+
     try {
-        const portsParam = selectedPorts.includes("ALL") ? "" : selectedPorts.join(",");
-        const fromParam = document.getElementById("filterTanggalFrom").value || "";
-        const toParam = document.getElementById("filterTanggalTo").value || "";
+        const portsParam = selectedPorts.includes("ALL") ? "" : urutkanPelabuhan(selectedPorts).join(",");
+        const fromParam  = checkFrom || "";
+        const toParam    = checkTo   || "";
 
-        const qs = `?ports=${encodeURIComponent(portsParam)}&from=${fromParam}&to=${toParam}`;
+        const qs = `?ports=${encodeURIComponent(portsParam)}&from=${encodeURIComponent(fromParam)}&to=${encodeURIComponent(toParam)}`;
 
-        const resRaw = await fetch(`/get-data${qs}&source=raw`);
-        const resultRaw = await resRaw.json();
+        const [resRaw, resProc] = await Promise.all([
+            fetch(`/get-data${qs}&source=raw`),
+            fetch(`/get-data${qs}&source=processed`)
+        ]);
+        const [resultRaw, resultProc] = await Promise.all([
+            resRaw.json(),
+            resProc.json()
+        ]);
 
-        const resProc = await fetch(`/get-data${qs}&source=processed`);
-        const resultProc = await resProc.json();
+        if (mySeq !== dataRequestSeq) return; // abaikan respons lama
 
         if (resultRaw.status === "success" && resultRaw.raw) {
             rawReviewData = resultRaw.raw;
@@ -409,6 +813,7 @@ async function loadAllData() {
 
         applyFiltersToData();
     } catch (err) {
+        if (mySeq !== dataRequestSeq) return;
         console.error("Gagal memuat keseluruhan data:", err);
     }
 }
@@ -422,24 +827,25 @@ function tampilkanPeriodeData(meta) {
 function applyFiltersToData() {
     renderFilteredData(processedReviewData, rawReviewData);
 
-    try { renderChartDonut(); } catch (e) { console.error("Error Donut:", e); }
-    try { renderChartPopularitas(); } catch (e) { console.error("Error Popularitas:", e); }
+    try { renderChartDonut(); }        catch (e) { console.error("Error Donut:", e); }
+    try { renderChartPopularitas(); }  catch (e) { console.error("Error Popularitas:", e); }
     try { renderChartRatingVolume(); } catch (e) { console.error("Error Rating:", e); }
-    try { renderChartTrenVolume(); } catch (e) { console.error("Error Tren Volume:", e); }
+    try { renderChartTrenVolume(); }   catch (e) { console.error("Error Tren Volume:", e); }
     try { renderChartTrenSentimen(); } catch (e) { console.error("Error Tren Sentimen:", e); }
-    try { renderChartTrenAspek(); } catch (e) { console.error("Error Tren Aspek:", e); }
+    try { renderChartTrenAspek(); }    catch (e) { console.error("Error Tren Aspek:", e); }
     try { renderChartAspekStacked(); } catch (e) { console.error("Error Aspek Stacked:", e); }
 
     const f = getChartFilterParams();
     refreshChartsFromPython(f.ports, f.from, f.to);
 }
 
-// Filter pelabuhan & tanggal yang sedang aktif, dalam format query string chart Python.
 function getChartFilterParams() {
+    const dashFrom = document.getElementById("filterTanggalFrom");
+    const dashTo   = document.getElementById("filterTanggalTo");
     return {
-        ports: selectedPorts.includes("ALL") ? "" : selectedPorts.join(","),
-        from: document.getElementById("filterTanggalFrom").value || "",
-        to: document.getElementById("filterTanggalTo").value || ""
+        ports: selectedPorts.includes("ALL") ? "" : urutkanPelabuhan(selectedPorts).join(","),
+        from: dashFrom ? (dashFrom.value || "") : "",
+        to:   dashTo   ? (dashTo.value   || "") : ""
     };
 }
 
@@ -450,18 +856,19 @@ function renderChartDonut() {
     const net = dataToUse.filter(r => getSentiment(r) === "NETRAL").length;
     const neg = dataToUse.filter(r => getSentiment(r) === "NEGATIF").length;
 
-    const ctx = document.getElementById('sentimentChart');
+    const ctx = document.getElementById("sentimentChart");
     if (!ctx) return;
+    setCanvasA11y(ctx, `Grafik donat distribusi sentimen ulasan: ${pos} positif, ${net} netral, ${neg} negatif`);
     if (chartDonut) chartDonut.destroy();
 
     chartDonut = new Chart(ctx, {
-        type: 'doughnut',
+        type: "doughnut",
         data: {
-            labels: ['Positif', 'Netral', 'Negatif'],
+            labels: ["Positif", "Netral", "Negatif"],
             datasets: [{
                 data: [pos, net, neg],
                 backgroundColor: [COLORS.positif, COLORS.netral, COLORS.negatif],
-                borderColor: '#ffffff',
+                borderColor: "#ffffff",
                 borderWidth: 3,
                 hoverOffset: 8
             }]
@@ -469,21 +876,21 @@ function renderChartDonut() {
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            cutout: '62%',
+            cutout: "62%",
             plugins: {
                 legend: {
-                    position: 'bottom',
+                    position: "bottom",
                     labels: {
                         padding: 18,
-                        font: { family: 'Inter', size: 12, weight: '600' },
+                        font: { family: "Inter", size: 12, weight: "600" },
                         usePointStyle: true,
-                        pointStyle: 'circle'
+                        pointStyle: "circle"
                     }
                 },
                 tooltip: {
                     backgroundColor: COLORS.primary,
-                    titleFont: { family: 'Inter', size: 12, weight: '700' },
-                    bodyFont:  { family: 'Inter', size: 12 },
+                    titleFont: { family: "Inter", size: 12, weight: "700" },
+                    bodyFont:  { family: "Inter", size: 12 },
                     padding: 12,
                     cornerRadius: 8
                 }
@@ -493,27 +900,27 @@ function renderChartDonut() {
 }
 
 function renderChartPopularitas() {
-    const ctx = document.getElementById('chartPopularitas');
+    const ctx = document.getElementById("chartPopularitas");
     if (!ctx) return;
 
-    const dataToUse = rawReviewData;
     const counts = {};
-    dataToUse.forEach(r => {
+    rawReviewData.forEach(r => {
         const p = getPortName(r);
         counts[p] = (counts[p] || 0) + 1;
     });
 
-    const labels = Object.keys(counts);
-    const data = Object.values(counts);
+    const labels   = urutkanPelabuhan(Object.keys(counts));
+    const data     = labels.map(label => counts[label]);
     const bgColors = labels.map(label => getColorForPort(label));
 
+    setCanvasA11y(ctx, "Grafik batang perbandingan jumlah ulasan per pelabuhan sesuai urutan baku alfabetis");
     if (chartPopularitas) chartPopularitas.destroy();
     chartPopularitas = new Chart(ctx, {
-        type: 'bar',
+        type: "bar",
         data: {
             labels: labels,
             datasets: [{
-                label: 'Jumlah Ulasan (Total)',
+                label: "Jumlah Ulasan (Total)",
                 data: data,
                 backgroundColor: bgColors,
                 borderRadius: 8,
@@ -530,21 +937,21 @@ function renderChartPopularitas() {
                     backgroundColor: COLORS.primary,
                     padding: 12,
                     cornerRadius: 8,
-                    titleFont: { family: 'Inter', weight: '700' },
-                    bodyFont:  { family: 'Inter' }
+                    titleFont: { family: "Inter", weight: "700" },
+                    bodyFont:  { family: "Inter" }
                 }
             },
             scales: {
                 x: {
-                    title: judulSumbu('Pelabuhan'),
-                    ticks: { font: { family: 'Inter', size: 12 } },
+                    title: judulSumbu("Pelabuhan"),
+                    ticks: { font: { family: "Inter", size: 12 } },
                     grid: { display: false }
                 },
                 y: {
-                    title: judulSumbu('Jumlah Ulasan'),
+                    title: judulSumbu("Jumlah Ulasan"),
                     beginAtZero: true,
-                    ticks: { font: { family: 'Inter', size: 12 }, precision: 0 },
-                    grid: { color: 'rgba(13, 71, 161, 0.08)' }
+                    ticks: { font: { family: "Inter", size: 12 }, precision: 0 },
+                    grid: { color: "rgba(13, 71, 161, 0.08)" }
                 }
             }
         }
@@ -560,14 +967,16 @@ const pluginLabelTitik = {
         const { ctx, chartArea } = chart;
         const terpakai = chart.data.datasets.map((_, i) => {
             const p = chart.getDatasetMeta(i).data[0];
-            return { x: p.x - 10, y: p.y - 10, w: 20, h: 20 };
-        });
+            return p ? { x: p.x - 10, y: p.y - 10, w: 20, h: 20 } : null;
+        }).filter(Boolean);
         const tabrak = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
         chart.data.datasets.forEach((ds, i) => {
             if (!chart.isDatasetVisible(i)) return;
             const p = chart.getDatasetMeta(i).data[0];
             const d = ds.data[0];
+            if (!p || !d) return;
+
             const baris = [ds.label, `★ ${fmtAngka(d.y, 2)} · ${fmtAngka(d.x)} ulasan`];
             ctx.save();
             ctx.font = "600 12px Inter, sans-serif";
@@ -576,10 +985,10 @@ const pluginLabelTitik = {
             const kiriMaks = chartArea.right - w;
             const tengah = Math.min(Math.max(p.x - w / 2, chartArea.left), kiriMaks);
             const kandidat = [
-                { x: tengah, y: p.y - h - 12 },          // atas
-                { x: tengah, y: p.y + 12 },              // bawah
-                { x: p.x - w - 14, y: p.y - h / 2 },     // kiri
-                { x: p.x + 14, y: p.y - h / 2 },         // kanan
+                { x: tengah, y: p.y - h - 12 },
+                { x: tengah, y: p.y + 12 },
+                { x: p.x - w - 14, y: p.y - h / 2 },
+                { x: p.x + 14, y: p.y - h / 2 },
                 { x: tengah, y: p.y - 2 * h - 16 },
                 { x: tengah, y: p.y + h + 16 }
             ].map(k => ({ ...k, w, h }));
@@ -602,46 +1011,53 @@ const pluginLabelTitik = {
 };
 
 function renderChartRatingVolume() {
-    const ctx = document.getElementById('chartRatingVsVolume');
+    const ctx = document.getElementById("chartRatingVsVolume");
     if (!ctx) return;
 
-    const dataToUse = rawReviewData;
     const agg = {};
-    dataToUse.forEach(r => {
+    rawReviewData.forEach(r => {
         const p = getPortName(r);
         const rat = parseFloat(r.rating);
         if (!isNaN(rat)) {
             if (!agg[p]) agg[p] = { sum: 0, count: 0 };
-            agg[p].sum += rat; agg[p].count++;
+            agg[p].sum += rat;
+            agg[p].count++;
         }
     });
 
-    const datasets = Object.keys(agg).map(p => ({
+    const sortedPorts = urutkanPelabuhan(Object.keys(agg));
+    const datasets = sortedPorts.map(p => ({
         label: p,
         data: [{ x: agg[p].count, y: agg[p].sum / agg[p].count }],
         backgroundColor: getColorForPort(p),
         pointRadius: 9,
         pointHoverRadius: 13,
         pointHitRadius: 8,
-        pointBorderColor: '#ffffff',
+        pointBorderColor: "#ffffff",
         pointBorderWidth: 2
     }));
 
-    const tbody = document.getElementById('tabelRatingVolume');
+    const tbody = document.getElementById("tabelRatingVolume");
     if (tbody) {
-        const baris = Object.entries(agg).sort((a, b) => b[1].count - a[1].count);
-        tbody.innerHTML = baris.length
-            ? baris.map(([p, a]) => `<tr>
-                <td><span class="eval-dot" style="background:${getColorForPort(p)};"></span>${escapeHtml(p)}</td>
-                <td class="text-end">${fmtAngka(a.sum / a.count, 2)}</td>
-                <td class="text-end">${fmtAngka(a.count)}</td>
-              </tr>`).join("")
-            : `<tr><td colspan="3" class="text-center text-muted">Tidak ada data untuk filter ini.</td></tr>`;
+        tbody.innerHTML = sortedPorts.length
+            ? sortedPorts.map(p => {
+                const a = agg[p];
+                return `<tr>
+                    <td><span class="eval-dot" style="background:${getColorForPort(p)};"></span>${escapeHtml(p)}</td>
+                    <td class="text-end">${fmtAngka(a.sum / a.count, 2)}</td>
+                    <td class="text-end">${fmtAngka(a.count)}</td>
+                </tr>`;
+            }).join("")
+            : '<tr><td colspan="3" class="text-center text-muted">Tidak ada data untuk filter ini.</td></tr>';
+    }
+
+    if (!ctx.getAttribute("aria-label")) {
+        setCanvasA11y(ctx, "Grafik sebar perbandingan kualitas rata-rata rating terhadap volume ulasan per pelabuhan");
     }
 
     if (chartRatingVolume) chartRatingVolume.destroy();
     chartRatingVolume = new Chart(ctx, {
-        type: 'scatter',
+        type: "scatter",
         data: { datasets: datasets },
         plugins: [pluginLabelTitik],
         options: {
@@ -649,24 +1065,24 @@ function renderChartRatingVolume() {
             maintainAspectRatio: false,
             scales: {
                 x: {
-                    title: judulSumbu('Jumlah Ulasan'),
-                    grace: '10%', // ruang agar label titik paling tepi tidak terpotong
-                    grid: { color: 'rgba(13, 71, 161, 0.08)' },
-                    ticks: { font: { family: 'Inter', size: 12 }, precision: 0 }
+                    title: judulSumbu("Jumlah Ulasan"),
+                    grace: "10%",
+                    grid: { color: "rgba(13, 71, 161, 0.08)" },
+                    ticks: { font: { family: "Inter", size: 12 }, precision: 0 }
                 },
                 y: {
-                    title: judulSumbu('Rata-rata Rating (1–5)'),
+                    title: judulSumbu("Rata-rata Rating (1–5)"),
                     min: 1, max: 5,
-                    grid: { color: 'rgba(13, 71, 161, 0.08)' },
-                    ticks: { font: { family: 'Inter', size: 12 }, stepSize: 1 }
+                    grid: { color: "rgba(13, 71, 161, 0.08)" },
+                    ticks: { font: { family: "Inter", size: 12 }, stepSize: 1 }
                 }
             },
             plugins: {
                 legend: {
                     labels: {
-                        font: { family: 'Inter', size: 12, weight: '600' },
+                        font: { family: "Inter", size: 12, weight: "600" },
                         usePointStyle: true,
-                        pointStyle: 'circle',
+                        pointStyle: "circle",
                         padding: 14
                     }
                 },
@@ -674,8 +1090,8 @@ function renderChartRatingVolume() {
                     backgroundColor: COLORS.primary,
                     padding: 12,
                     cornerRadius: 8,
-                    titleFont: { family: 'Inter', weight: '700' },
-                    bodyFont:  { family: 'Inter' },
+                    titleFont: { family: "Inter", weight: "700" },
+                    bodyFont:  { family: "Inter" },
                     callbacks: {
                         title: (items) => items[0].dataset.label,
                         label: (c) => [
@@ -690,7 +1106,7 @@ function renderChartRatingVolume() {
 }
 
 /* ---- Grafik tren (UC-04 & UC-05) ---- */
-const TREN_MIN_BULAN = 2; // satu titik belum membentuk tren
+const TREN_MIN_BULAN = 2;
 const SENTIMEN_TREN = [
     { key: "POSITIF", label: "Positif", color: COLORS.positif },
     { key: "NETRAL",  label: "Netral",  color: COLORS.netral },
@@ -706,9 +1122,9 @@ function uniqueMonths(rows) {
     return Array.from(new Set(rows.map(r => r.bulan))).sort();
 }
 
-// UC-04 alternatif 2a & 3a: tampilkan pesan sebagai ganti grafik. Return true bila grafik boleh digambar.
 function cekDataTren(canvas, months) {
-    const box = canvas.closest('.chart-container');
+    const box = canvas.closest(".chart-container");
+    if (!box) return false;
     const msg = box.nextElementSibling;
     let pesan = "";
     if (months.length === 0) pesan = "Tidak ada data untuk filter ini.";
@@ -716,9 +1132,11 @@ function cekDataTren(canvas, months) {
         pesan = `Data terlalu sedikit untuk membentuk tren: hanya ada ulasan pada bulan ${fmtTanggal(months[0])}. `
               + `Dibutuhkan minimal ${TREN_MIN_BULAN} bulan berbeda.`;
     }
-    box.classList.toggle('d-none', !!pesan);
-    msg.classList.toggle('d-none', !pesan);
-    msg.textContent = pesan;
+    box.classList.toggle("d-none", !!pesan);
+    if (msg) {
+        msg.classList.toggle("d-none", !pesan);
+        msg.textContent = pesan;
+    }
     return !pesan;
 }
 
@@ -726,14 +1144,14 @@ function trenDataset(label, data, color, fill = false) {
     return {
         label, data, fill,
         borderColor: color,
-        backgroundColor: color + '22',
+        backgroundColor: color + "22",
         tension: 0.4,
-        cubicInterpolationMode: 'monotone', // kurva tidak turun di bawah nol
+        cubicInterpolationMode: "monotone",
         borderWidth: 3,
         pointRadius: 4,
         pointHoverRadius: 7,
         pointBackgroundColor: color,
-        pointBorderColor: '#fff',
+        pointBorderColor: "#fff",
         pointBorderWidth: 2
     };
 }
@@ -748,19 +1166,19 @@ function sentimenDatasets(rows, months) {
 
 function buatGrafikTren(canvas, months, datasets, yMax) {
     return new Chart(canvas, {
-        type: 'line',
+        type: "line",
         data: { labels: months.map(m => fmtTanggal(m)), datasets },
         options: {
             responsive: true,
             maintainAspectRatio: false,
-            interaction: { mode: 'index', intersect: false },
+            interaction: { mode: "index", intersect: false },
             plugins: {
                 legend: {
-                    position: 'top',
+                    position: "top",
                     labels: {
-                        font: { family: 'Inter', size: 12, weight: '600' },
+                        font: { family: "Inter", size: 12, weight: "600" },
                         usePointStyle: true,
-                        pointStyle: 'circle',
+                        pointStyle: "circle",
                         padding: 14
                     }
                 },
@@ -768,22 +1186,22 @@ function buatGrafikTren(canvas, months, datasets, yMax) {
                     backgroundColor: COLORS.primary,
                     padding: 12,
                     cornerRadius: 8,
-                    titleFont: { family: 'Inter', weight: '700' },
-                    bodyFont:  { family: 'Inter' }
+                    titleFont: { family: "Inter", weight: "700" },
+                    bodyFont:  { family: "Inter" }
                 }
             },
             scales: {
                 x: {
-                    title: judulSumbu('Bulan (estimasi)'),
-                    ticks: { font: { family: 'Inter', size: 12 } },
+                    title: judulSumbu("Bulan (estimasi)"),
+                    ticks: { font: { family: "Inter", size: 12 } },
                     grid: { display: false }
                 },
                 y: {
-                    title: judulSumbu('Jumlah Ulasan'),
+                    title: judulSumbu("Jumlah Ulasan"),
                     beginAtZero: true,
                     suggestedMax: yMax,
-                    ticks: { font: { family: 'Inter', size: 12 }, precision: 0 },
-                    grid: { color: 'rgba(13, 71, 161, 0.08)' }
+                    ticks: { font: { family: "Inter", size: 12 }, precision: 0 },
+                    grid: { color: "rgba(13, 71, 161, 0.08)" }
                 }
             }
         }
@@ -791,15 +1209,16 @@ function buatGrafikTren(canvas, months, datasets, yMax) {
 }
 
 function renderChartTrenVolume() {
-    const ctx = document.getElementById('chartTrenVolume');
+    const ctx = document.getElementById("chartTrenVolume");
     if (!ctx) return;
 
     const rows = rawReviewData
         .map(r => ({ bulan: getReviewMonth(r), port: getPortName(r) }))
         .filter(r => r.bulan && r.port);
     const months = uniqueMonths(rows);
-    const ports = Array.from(new Set(rows.map(r => r.port)));
+    const ports  = urutkanPelabuhan(Array.from(new Set(rows.map(r => r.port))));
 
+    setCanvasA11y(ctx, "Grafik garis tren volume ulasan per bulan untuk tiap pelabuhan");
     if (chartTrenVolume) chartTrenVolume.destroy();
     chartTrenVolume = null;
     if (!cekDataTren(ctx, months)) return;
@@ -813,17 +1232,16 @@ function renderChartTrenVolume() {
     chartTrenVolume = buatGrafikTren(ctx, months, datasets);
 }
 
-// FR-19 / UC-04: tren sentimen gabungan, plus satu grafik per pelabuhan bila ada lebih dari satu.
 function renderChartTrenSentimen() {
-    const ctx = document.getElementById('chartTrenSentimen');
-    const grid = document.getElementById('trenSentimenPelabuhan');
+    const ctx  = document.getElementById("chartTrenSentimen");
+    const grid = document.getElementById("trenSentimenPelabuhan");
     if (!ctx || !grid) return;
 
     const rows = processedReviewData
         .map(r => ({ bulan: getReviewMonth(r), port: getPortName(r), sentimen: getSentiment(r) }))
         .filter(r => r.bulan && SENTIMEN_TREN.some(s => s.key === r.sentimen));
     const months = uniqueMonths(rows);
-    const ports = Array.from(new Set(rows.map(r => r.port))).sort();
+    const ports  = urutkanPelabuhan(Array.from(new Set(rows.map(r => r.port))));
 
     if (chartTrenSentimen) chartTrenSentimen.destroy();
     chartTrenSentimen = null;
@@ -831,24 +1249,34 @@ function renderChartTrenSentimen() {
     chartTrenSentimenPort = [];
     grid.innerHTML = "";
 
-    document.getElementById('judulTrenSentimen').textContent = "Tren Sentimen Per Bulan"
-        + (ports.length > 1 ? " (Gabungan)" : ports.length === 1 ? ` - ${ports[0]}` : "");
+    const judulEl = document.getElementById("judulTrenSentimen");
+    if (judulEl) {
+        judulEl.textContent = "Tren Sentimen Per Bulan"
+            + (ports.length > 1 ? " (Gabungan)" : ports.length === 1 ? ` - ${ports[0]}` : "");
+    }
+
+    setCanvasA11y(
+        ctx,
+        ports.length === 1
+            ? `Grafik garis tren sentimen per bulan untuk ${ports[0]}`
+            : "Grafik garis tren sentimen gabungan per bulan"
+    );
 
     if (!cekDataTren(ctx, months)) return;
     chartTrenSentimen = buatGrafikTren(ctx, months, sentimenDatasets(rows, months));
 
     if (ports.length < 2) return;
 
-    // Skala sumbu Y disamakan agar antarpelabuhan bisa dibandingkan langsung.
     const perSel = {};
     rows.forEach(r => {
         const k = `${r.port}|${r.bulan}|${r.sentimen}`;
         perSel[k] = (perSel[k] || 0) + 1;
     });
-    const yMax = Math.max(...Object.values(perSel));
+    const nilaiSel = Object.values(perSel);
+    const yMax = nilaiSel.length ? Math.max(...nilaiSel) : undefined;
 
     ports.forEach(port => {
-        const col = document.createElement('div');
+        const col = document.createElement("div");
         col.className = "col-12 col-xl-6";
         col.innerHTML = `
             <p class="fw-bold small mb-1" style="color: var(--primary);">${escapeHtml(port)}</p>
@@ -856,24 +1284,22 @@ function renderChartTrenSentimen() {
             <p class="text-muted small text-center py-5 mb-0 d-none"></p>`;
         grid.appendChild(col);
 
-        const canvas = col.querySelector('canvas');
+        const canvas = col.querySelector("canvas");
+        setCanvasA11y(canvas, `Grafik garis tren sentimen per bulan untuk ${port}`);
         const portRows = rows.filter(r => r.port === port);
         if (!cekDataTren(canvas, uniqueMonths(portRows))) return;
-        // Sumbu bulan mengikuti gabungan agar posisi waktunya sejajar antargrafik.
         chartTrenSentimenPort.push(buatGrafikTren(canvas, months, sentimenDatasets(portRows, months), yMax));
     });
 }
 
-// UC-05 langkah 4: tren sentimen untuk aspek yang dipilih.
 function renderChartTrenAspek() {
-    const ctx = document.getElementById('chartTrenAspek');
-    const select = document.getElementById('selectAspekTren');
+    const ctx    = document.getElementById("chartTrenAspek");
+    const select = document.getElementById("selectAspekTren");
     if (!ctx || !select) return;
 
     const jumlah = {};
     processedReviewData.forEach(r => (r.aspek || []).forEach(a => jumlah[a] = (jumlah[a] || 0) + 1));
 
-    // Pilihan pengguna dipertahankan saat filter berubah, walau aspeknya jadi kosong.
     const dipilih = select.value;
     const daftar = Object.keys(jumlah).sort((a, b) => jumlah[b] - jumlah[a]);
     if (dipilih && !jumlah[dipilih]) daftar.push(dipilih);
@@ -881,6 +1307,9 @@ function renderChartTrenAspek() {
         .map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)} (${jumlah[a] || 0} ulasan)</option>`)
         .join("");
     if (dipilih) select.value = dipilih;
+
+    const aspekAktif = select.value || "terpilih";
+    setCanvasA11y(ctx, `Grafik garis tren sentimen per bulan untuk aspek ${aspekAktif}`);
 
     const rows = processedReviewData
         .filter(r => (r.aspek || []).includes(select.value))
@@ -895,21 +1324,20 @@ function renderChartTrenAspek() {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-    const select = document.getElementById('selectAspekTren');
-    if (select) select.addEventListener('change', renderChartTrenAspek);
+    const select = document.getElementById("selectAspekTren");
+    if (select) select.addEventListener("change", renderChartTrenAspek);
 });
 
 function renderChartAspekStacked() {
-    const ctx = document.getElementById('chartAspekStacked');
+    const ctx = document.getElementById("chartAspekStacked");
     if (!ctx) return;
 
-    const dataToUse = processedReviewData;
     const stats = {};
     for (const [aspek] of Object.entries(ASPECT_KEYWORDS)) {
         stats[aspek] = { POSITIF: 0, NETRAL: 0, NEGATIF: 0 };
     }
 
-    dataToUse.forEach(r => {
+    processedReviewData.forEach(r => {
         const text = (r.review || r.final_text || "").toLowerCase();
         const sent = getSentiment(r);
         for (const [aspek, kws] of Object.entries(ASPECT_KEYWORDS)) {
@@ -919,20 +1347,21 @@ function renderChartAspekStacked() {
         }
     });
 
-    const labels = Object.keys(stats).filter(a => (stats[a].POSITIF + stats[a].NETRAL + stats[a].NEGATIF) > 0);
+    const labels  = Object.keys(stats).filter(a => (stats[a].POSITIF + stats[a].NETRAL + stats[a].NEGATIF) > 0);
     const posData = labels.map(a => stats[a].POSITIF);
     const netData = labels.map(a => stats[a].NETRAL);
     const negData = labels.map(a => stats[a].NEGATIF);
 
+    setCanvasA11y(ctx, "Grafik batang bertumpuk jumlah ulasan positif, netral, dan negatif untuk setiap aspek layanan");
     if (chartAspekStacked) chartAspekStacked.destroy();
     chartAspekStacked = new Chart(ctx, {
-        type: 'bar',
+        type: "bar",
         data: {
             labels: labels,
             datasets: [
-                { label: 'Positif', data: posData, backgroundColor: COLORS.positif, borderRadius: 4 },
-                { label: 'Netral',  data: netData, backgroundColor: COLORS.netral,  borderRadius: 4 },
-                { label: 'Negatif', data: negData, backgroundColor: COLORS.negatif, borderRadius: 4 }
+                { label: "Positif", data: posData, backgroundColor: COLORS.positif, borderRadius: 4 },
+                { label: "Netral",  data: netData, backgroundColor: COLORS.netral,  borderRadius: 4 },
+                { label: "Negatif", data: negData, backgroundColor: COLORS.negatif, borderRadius: 4 }
             ]
         },
         options: {
@@ -940,26 +1369,26 @@ function renderChartAspekStacked() {
             maintainAspectRatio: false,
             scales: {
                 x: {
-                    title: judulSumbu('Aspek'),
+                    title: judulSumbu("Aspek"),
                     stacked: true,
-                    ticks: { font: { family: 'Inter', size: 12 }, maxRotation: 45, minRotation: 0 },
+                    ticks: { font: { family: "Inter", size: 12 }, maxRotation: 45, minRotation: 0 },
                     grid: { display: false }
                 },
                 y: {
-                    title: judulSumbu('Jumlah Ulasan'),
+                    title: judulSumbu("Jumlah Ulasan"),
                     stacked: true,
                     beginAtZero: true,
-                    ticks: { font: { family: 'Inter', size: 12 }, precision: 0 },
-                    grid: { color: 'rgba(13, 71, 161, 0.08)' }
+                    ticks: { font: { family: "Inter", size: 12 }, precision: 0 },
+                    grid: { color: "rgba(13, 71, 161, 0.08)" }
                 }
             },
             plugins: {
                 legend: {
-                    position: 'top',
+                    position: "top",
                     labels: {
-                        font: { family: 'Inter', size: 12, weight: '600' },
+                        font: { family: "Inter", size: 12, weight: "600" },
                         usePointStyle: true,
-                        pointStyle: 'rectRounded',
+                        pointStyle: "rectRounded",
                         padding: 14
                     }
                 },
@@ -967,8 +1396,8 @@ function renderChartAspekStacked() {
                     backgroundColor: COLORS.primary,
                     padding: 12,
                     cornerRadius: 8,
-                    titleFont: { family: 'Inter', weight: '700' },
-                    bodyFont:  { family: 'Inter' }
+                    titleFont: { family: "Inter", weight: "700" },
+                    bodyFont:  { family: "Inter" }
                 }
             }
         }
@@ -976,24 +1405,17 @@ function renderChartAspekStacked() {
 }
 
 /* ============ 2. FETCH GAMBAR PYTHON ============ */
-let chartRequestSeq = 0;
-// Dipakai bersama oleh refreshChartsFromPython & refreshWordcloud: hanya respons
-// terbaru yang boleh menimpa gambar word cloud.
-let wordcloudRequestSeq = 0;
-
-// Kelas sentimen yang dicentang di kartu Word Cloud, mis. "POSITIF,NEGATIF" ("" = semua).
 function getWordcloudSentiments() {
     return Array.from(document.querySelectorAll(".wc-sentiment:checked"))
         .map(cb => cb.value).join(",");
 }
 
-// Kedua heatmap (per pelabuhan & per aspek) disimpan agar ganti mode tidak perlu fetch ulang.
-let heatmapImages = null;
-
 function showHeatmap() {
-    if (!heatmapImages) return; // data belum dimuat
-    const mode = document.querySelector('input[name="heatmapMode"]:checked');
-    setChartImage("imgHeatmap", heatmapImages[mode ? mode.value : "pelabuhan"]);
+    if (!heatmapImages) return;
+    const modeRadio = document.querySelector('input[name="heatmapMode"]:checked');
+    const mode = modeRadio ? modeRadio.value : "pelabuhan";
+    const altHeatmap = CHART_IMAGE_ALT.imgHeatmap[mode] || CHART_IMAGE_ALT.imgHeatmap.pelabuhan;
+    setChartImage("imgHeatmap", heatmapImages[mode], altHeatmap);
 }
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -1001,30 +1423,27 @@ document.addEventListener("DOMContentLoaded", () => {
         .forEach(radio => radio.addEventListener("change", showHeatmap));
 });
 
-function setChartImage(id, base64) {
+function setChartImage(id, base64, customAlt) {
     const imgEl = document.getElementById(id);
     if (!imgEl) return;
-    const fallback = document.getElementById(id + 'Fallback');
+    const fallback = document.getElementById(id + "Fallback");
     if (base64) {
         imgEl.src = base64;
-        imgEl.alt = "";
-        imgEl.style.display = ""; // pastikan tampil kembali
-        if (fallback) fallback.style.display = 'none';
+        const altDefault = typeof CHART_IMAGE_ALT[id] === "string" ? CHART_IMAGE_ALT[id] : "";
+        imgEl.alt = customAlt || altDefault || "Grafik visualisasi analisis ulasan";
+        imgEl.style.display = "";
+        if (fallback) fallback.style.display = "none";
     } else {
-        // Tidak ada gambar untuk filter ini (mis. data kosong):
-        // jangan biarkan gambar filter sebelumnya tetap tampil.
-        imgEl.removeAttribute('src');
+        imgEl.removeAttribute("src");
         imgEl.alt = "";
-        imgEl.style.display = 'none';
-        if (fallback) fallback.style.display = 'block';
+        imgEl.style.display = "none";
+        if (fallback) fallback.style.display = "block";
     }
 }
 
 async function refreshChartsFromPython(ports, from, to) {
     const mySeq = ++chartRequestSeq;
     const wcSeq = ++wordcloudRequestSeq;
-    // `ports` = daftar pelabuhan dipisah koma ("" = semua pelabuhan).
-    // Harus dikirim sebagai `ports`; parameter lama `port` hanya untuk satu pelabuhan.
     const params = new URLSearchParams({
         ports: ports || "",
         from:  from  || "",
@@ -1035,7 +1454,7 @@ async function refreshChartsFromPython(ports, from, to) {
 
     imgIds.forEach(id => {
         const imgEl = document.getElementById(id);
-        if (imgEl && !imgEl.src.startsWith('data:image')) imgEl.alt = "⏳ Memuat...";
+        if (imgEl && !imgEl.src.startsWith("data:image")) imgEl.alt = "Memuat...";
     });
 
     try {
@@ -1067,22 +1486,22 @@ async function refreshChartsFromPython(ports, from, to) {
         console.error("Gagal memuat grafik Python:", err);
         imgIds.forEach(id => {
             const imgEl = document.getElementById(id);
-            if (imgEl) imgEl.alt = "❌ Gagal memuat (Cek Console)";
+            if (imgEl) imgEl.alt = "Gagal memuat grafik (Cek Console)";
         });
     }
 }
 
-// Hanya memuat ulang word cloud (dipanggil saat checkbox sentimen berubah),
-// sehingga heatmap & confusion matrix tidak ikut dirender ulang.
 async function refreshWordcloud() {
     const wcSeq = ++wordcloudRequestSeq;
     const f = getChartFilterParams();
     const params = new URLSearchParams({
-        ports: f.ports, from: f.from, to: f.to,
+        ports: f.ports,
+        from: f.from,
+        to: f.to,
         sentiments: getWordcloudSentiments()
     });
     const imgEl = document.getElementById("imgWordcloud");
-    if (imgEl && !imgEl.src.startsWith('data:image')) imgEl.alt = "⏳ Memuat...";
+    if (imgEl && !imgEl.src.startsWith("data:image")) imgEl.alt = "Memuat...";
     try {
         const res = await fetch(`/api/wordcloud?${params.toString()}`);
         const data = await res.json();
@@ -1094,7 +1513,7 @@ async function refreshWordcloud() {
     } catch (err) {
         if (wcSeq !== wordcloudRequestSeq) return;
         console.error("Gagal memuat word cloud:", err);
-        if (imgEl) imgEl.alt = "❌ Gagal memuat (Cek Console)";
+        if (imgEl) imgEl.alt = "Gagal memuat Word Cloud (Cek Console)";
     }
 }
 
@@ -1110,7 +1529,7 @@ function renderFilteredData(processedList, rawList) {
     tbody.innerHTML = "";
 
     if (!processedList || processedList.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted">Tidak ada data teks untuk ditampilkan.</td></tr>`;
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Tidak ada data teks untuk ditampilkan.</td></tr>';
         updateSummaryCounts(0, 0, 0, 0, 0);
         renderNegativeReviews([]);
         renderAspectAnalysis([]);
@@ -1131,7 +1550,7 @@ function renderFilteredData(processedList, rawList) {
             <td>${index + 1}</td>
             <td><span class="fw-bold" style="color: var(--primary);">${escapeHtml(getPortName(row))}</span></td>
             <td><small class="text-muted">${escapeHtml(row.tanggal_estimasi ? fmtTanggal(row.tanggal_estimasi) : (row.tanggal || "-"))}</small></td>
-            <td class="text-nowrap"><span class="rating-badge">${escapeHtml(row.rating || "-")} <i class="fa-solid fa-star"></i></span></td>
+            <td class="text-nowrap"><span class="rating-badge">${escapeHtml(row.rating || "-")} <i class="fa-solid fa-star" aria-hidden="true"></i></span></td>
             <td>${escapeHtml(row.review || row.final_text || "-")}</td>
             <td><span class="badge ${badgeClass}">${escapeHtml(labelSentimen(rawSentiment))}</span></td>
         `;
@@ -1181,15 +1600,14 @@ function filterReviewTable() {
         if (!input || !tbody) return;
 
         const keyword = input.value.toLowerCase().trim();
-        const rows = tbody.children; // lebih cepat dari querySelectorAll("tr")
+        const rows = tbody.children;
 
         for (let i = 0; i < rows.length; i++) {
             const tr = rows[i];
-            // textContent jauh lebih ringan daripada innerText (tanpa reflow)
             const text = tr.textContent.toLowerCase();
             tr.style.display = (!keyword || text.includes(keyword)) ? "" : "none";
         }
-    }, 180); // tunggu 180ms setelah berhenti mengetik
+    }, 180);
 }
 
 /* ============ FILTER SENTIMEN RINGKASAN ============ */
@@ -1262,7 +1680,7 @@ function renderNegativeReviews(dataList) {
 
     const meta = SUMMARY_META[activeSummarySentiment] || SUMMARY_META.NEGATIF;
     if (titleEl) {
-        titleEl.innerHTML = `<i class="${meta.iconRight} me-2" style="color: ${meta.color};"></i>${meta.titleRight}`;
+        titleEl.innerHTML = `<i class="${meta.iconRight} me-2" style="color: ${meta.color};" aria-hidden="true"></i>${meta.titleRight}`;
     }
 
     const filtered = (dataList || []).filter(r => getSentiment(r) === activeSummarySentiment).slice(0, 10);
@@ -1277,8 +1695,8 @@ function renderNegativeReviews(dataList) {
         return `
             <div class="review-item-card">
                 <div class="d-flex justify-content-between align-items-center mb-1">
-                    <span class="fw-bold small" style="color: var(--primary);"><i class="fa-solid fa-location-dot me-1"></i>${port}</span>
-                    <span class="rating-badge">${escapeHtml(r.rating || "-")} <i class="fa-solid fa-star"></i></span>
+                    <span class="fw-bold small" style="color: var(--primary);"><i class="fa-solid fa-location-dot me-1" aria-hidden="true"></i>${port}</span>
+                    <span class="rating-badge">${escapeHtml(r.rating || "-")} <i class="fa-solid fa-star" aria-hidden="true"></i></span>
                 </div>
                 <p class="text-muted mb-0 mt-1" style="font-size:13px; line-height:1.55;">${text}</p>
             </div>`;
@@ -1292,7 +1710,7 @@ function renderAspectAnalysis(dataList) {
 
     const meta = SUMMARY_META[activeSummarySentiment] || SUMMARY_META.NEGATIF;
     if (titleEl) {
-        titleEl.innerHTML = `<i class="${meta.iconLeft} me-2" style="color: ${meta.color};"></i>${meta.titleLeft}`;
+        titleEl.innerHTML = `<i class="${meta.iconLeft} me-2" style="color: ${meta.color};" aria-hidden="true"></i>${meta.titleLeft}`;
     }
 
     if (!dataList || dataList.length === 0) {
@@ -1325,7 +1743,7 @@ function renderAspectAnalysis(dataList) {
     if (totalTarget === 0) {
         container.innerHTML = `<div class="alert py-2 mb-0 small"
             style="background-color: ${meta.bg}; border: 1px solid ${meta.border}; color: ${meta.color};">
-            <i class="${meta.alertIcon} me-1"></i> ${meta.emptyText}
+            <i class="${meta.alertIcon} me-1" aria-hidden="true"></i> ${meta.emptyText}
         </div>`;
         return;
     }
@@ -1343,7 +1761,7 @@ function renderAspectAnalysis(dataList) {
     container.innerHTML = `
         <div class="alert py-2 small fw-600 mb-3"
              style="background-color: ${meta.bg}; border: 1px solid ${meta.border}; color: ${meta.color};">
-            <i class="${meta.alertIcon} me-1"></i>
+            <i class="${meta.alertIcon} me-1" aria-hidden="true"></i>
             ${totalTarget} ulasan ${meta.label} dari ${dataList.length} total
             (${((totalTarget / dataList.length) * 100).toFixed(0)}%)
         </div>
@@ -1368,7 +1786,7 @@ function renderAspectAnalysis(dataList) {
     `;
 }
 
-/* ============ Helpers ============ */
+/* ============ HELPERS UMUM ============ */
 const ASPECT_KEYWORDS = {
     "Kebersihan": ["kotor", "jorok", "sampah", "bau", "debu", "kumuh", "kumal", "bersih", "wangi", "rapi", "higienis"],
     "Fasilitas": ["toilet", "ac", "kursi", "wifi", "ruang tunggu", "musholla", "mushola", "tempat duduk", "dingin", "ventilasi", "lampu", "colok", "charger", "eskalator", "lift", "kantin", "food court", "tempat makan"],
@@ -1381,10 +1799,19 @@ const ASPECT_KEYWORDS = {
 };
 
 function escapeHtml(s) {
-    return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    return String(s ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;"
+    }[c]));
 }
-function getSentiment(row) { return (row.sentiment || row.sentimen || "").toString().trim().toUpperCase(); }
-function getPortName(row)  { return (row.lokasi || "").toString().trim() || (row.pelabuhan || "").toString().trim() || "-"; }
+
+function getSentiment(row) {
+    return (row.sentiment || row.sentimen || "").toString().trim().toUpperCase();
+}
+
+function getPortName(row) {
+    const nama = (row.lokasi || "").toString().trim() || (row.pelabuhan || "").toString().trim() || "-";
+    return nama === "-" ? "-" : normalisasiNamaPelabuhan(nama);
+}
 
 const BULAN_ID_JS = {
     januari: 1, februari: 2, maret: 3, april: 4, mei: 5, juni: 6,
@@ -1407,7 +1834,11 @@ function parseRelativeToDate(label, baseDate) {
     if (["baru", "new", "baru saja", "barusan"].includes(text)) return new Date(base);
     if (text === "kemarin" || text === "yesterday") { const d = new Date(base); d.setDate(d.getDate() - 1); return d; }
 
-    const enToId = { minute: "menit", minutes: "menit", hour: "jam", hours: "jam", day: "hari", days: "hari", week: "minggu", weeks: "minggu", month: "bulan", months: "bulan", year: "tahun", years: "tahun" };
+    const enToId = {
+        minute: "menit", minutes: "menit", hour: "jam", hours: "jam",
+        day: "hari", days: "hari", week: "minggu", weeks: "minggu",
+        month: "bulan", months: "bulan", year: "tahun", years: "tahun"
+    };
     for (const [en, idw] of Object.entries(enToId)) text = text.replace(new RegExp(`\\b${en}\\b`, "g"), idw);
 
     text = text.replace(/\ba\b|\ban\b/g, "1").replace(/\byesterday\b/g, "kemarin").replace(/\bago\b/g, "lalu")
@@ -1477,7 +1908,6 @@ function renderEvaluation(r) {
     setText("evalRecall", fmtScore(macro.recall));
     setText("evalF1", fmtScore(macro.f1_score));
 
-    // Keterangan singkat di bawah judul
     const metaParts = [];
     if (r.n_test) metaParts.push(`${r.n_test} data uji`);
     if (r.config && r.config.svm && r.config.svm.kernel) metaParts.push(`SVM kernel ${r.config.svm.kernel} + TF-IDF`);
@@ -1495,7 +1925,6 @@ function renderEvaluation(r) {
         metaEl.textContent = metaParts.join(" • ") || "Hasil evaluasi model pada data uji.";
     }
 
-    // Tabel per kelas + baris rata-rata
     const classes = EVAL_CLASS_ORDER.filter(k => per[k])
         .concat(Object.keys(per).filter(k => !EVAL_CLASS_ORDER.includes(k)));
 
@@ -1529,7 +1958,6 @@ function renderEvaluation(r) {
     const tbody = document.getElementById("evalTableBody");
     if (tbody) tbody.innerHTML = rows;
 
-    // Catatan otomatis: kelas terlemah & efek ketidakseimbangan kelas
     const noteEl = document.getElementById("evalNote");
     if (noteEl && classes.length) {
         const weakest = classes.reduce((a, b) => (per[b].f1_score < per[a].f1_score ? b : a));
@@ -1557,10 +1985,9 @@ function showEvaluationError(message) {
         metaEl.textContent = (message || "Skor evaluasi belum dapat dimuat.") + " Latih model terlebih dahulu bila belum ada.";
     }
     const tbody = document.getElementById("evalTableBody");
-    if (tbody) tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted">Skor evaluasi belum tersedia.</td></tr>`;
+    if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Skor evaluasi belum tersedia.</td></tr>';
 }
 
-// Muat sekali (evaluasi bersifat global, tidak mengikuti filter); coba lagi bila sebelumnya gagal.
 function loadEvaluation() {
     if (evaluationLoaded) return Promise.resolve(true);
     if (evaluationPromise) return evaluationPromise;
@@ -1592,16 +2019,19 @@ function hitungKata(text) {
     return m ? m.length : 0;
 }
 
-// Minta server memuat model sekali; tombol Uji dinonaktifkan selama memuat.
 function siapkanModelUji() {
     if (modelUjiSiap) return Promise.resolve(true);
     if (modelUjiPromise) return modelUjiPromise;
     const btn    = document.getElementById("btnUji");
     const status = document.getElementById("statusModelUji");
-    if (btn) btn.disabled = true;
+    if (btn) {
+        btn.disabled = true;
+        btn.classList.add("is-loading");
+        btn.setAttribute("aria-busy", "true");
+    }
     if (status) {
         status.className = "small text-muted mb-3";
-        status.innerHTML = '<div class="spinner-border spinner-border-sm me-2" style="color: var(--primary);"></div>Memuat model...';
+        status.innerHTML = '<div class="spinner-border spinner-border-sm me-2" style="color: var(--primary);" aria-hidden="true"></div>Memuat model...';
     }
     modelUjiPromise = fetch("/load-model", { method: "POST" })
         .then(res => res.json())
@@ -1612,14 +2042,20 @@ function siapkanModelUji() {
             return true;
         })
         .catch(err => {
-            modelUjiPromise = null;  // izinkan coba lagi
+            modelUjiPromise = null;
             if (status) {
                 status.className = "small text-danger mb-3";
                 status.textContent = "Model belum dapat dimuat: " + err.message;
             }
             return false;
         })
-        .finally(() => { if (btn) btn.disabled = false; });
+        .finally(() => {
+            if (btn) {
+                btn.disabled = false;
+                btn.classList.remove("is-loading");
+                btn.removeAttribute("aria-busy");
+            }
+        });
     return modelUjiPromise;
 }
 
@@ -1628,7 +2064,7 @@ const ARTI_PREDIKSI = {
     NETRAL:  "berisi informasi, atau campuran pujian dan keluhan",
     NEGATIF: "berisi keluhan atau kekecewaan"
 };
-const BATAS_YAKIN = 0.6; // di bawah ini hasil diberi peringatan "kurang yakin"
+const BATAS_YAKIN = 0.6;
 
 document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll(".contoh-btn").forEach(btn => btn.addEventListener("click", () => {
@@ -1639,7 +2075,6 @@ document.addEventListener("DOMContentLoaded", () => {
     }));
 });
 
-// Satu baris batang persentase per kelas, warnanya sama dengan grafik dashboard.
 function barisProbabilitas(probabilities) {
     return ["POSITIF", "NETRAL", "NEGATIF"].filter(k => k in (probabilities || {})).map(k => {
         const persen = Number(probabilities[k]) * 100;
@@ -1658,6 +2093,7 @@ async function predictSingleText() {
     const tampilkanError = (pesan) => {
         resultDiv.classList.remove("d-none");
         resultDiv.removeAttribute("style");
+        resultDiv.setAttribute("role", "alert");
         resultDiv.className = "alert alert-danger mt-3 mb-0 shadow-sm";
         resultDiv.textContent = pesan;
     };
@@ -1675,9 +2111,10 @@ async function predictSingleText() {
 
     resultDiv.classList.remove("d-none");
     resultDiv.removeAttribute("style");
+    resultDiv.setAttribute("role", "status");
     resultDiv.className = "alert alert-secondary mt-3 mb-0 shadow-sm";
-    resultDiv.innerHTML = '<div class="spinner-border spinner-border-sm me-2" style="color: var(--primary);"></div> Memproses...';
-    
+    resultDiv.innerHTML = '<div class="spinner-border spinner-border-sm me-2" style="color: var(--primary);" aria-hidden="true"></div> Memproses...';
+
     if (!(await siapkanModelUji())) {
         tampilkanError("Model belum dapat dimuat. Pastikan model sudah dilatih, lalu coba lagi.");
         return;
@@ -1705,14 +2142,15 @@ async function predictSingleText() {
             };
             const color = colorMap[pred] || COLORS.primary;
             const textColor = { "POSITIF": "var(--positif-text)", "NETRAL": "var(--netral-text)" }[pred] || color;
-            const bg    = bgMap[pred]   || "rgba(13,71,161,0.08)";
+            const bg = bgMap[pred] || "rgba(13,71,161,0.08)";
 
             const yakin = Number(data.probabilities && data.probabilities[pred]);
             const arti = `<p class="mb-0 mt-2">Model menilai ulasan ini <strong>${ARTI_PREDIKSI[pred] || "tidak dikenal"}</strong>`
                 + (Number.isFinite(yakin) ? ` dengan keyakinan ${fmtAngka(yakin * 100, 1)}%.` : ".")
                 + (yakin < BATAS_YAKIN ? " Keyakinannya rendah, jadi sebaiknya baca ulang ulasannya." : "")
-                + `</p>`;
+                + "</p>";
 
+            resultDiv.setAttribute("role", "status");
             resultDiv.className = "alert mt-3 mb-0 shadow-sm";
             resultDiv.style.backgroundColor = bg;
             resultDiv.style.border = `1px solid ${color}`;
@@ -1732,20 +2170,25 @@ async function predictSingleText() {
                 `<div class="mt-2"><button type="button" class="btn btn-sm btn-outline-primary" data-detail-target="${detailId}" aria-expanded="false">Lihat detail per kata</button>` +
                 `<div id="${detailId}" class="d-none mt-2"><p class="small mb-1">Perubahan probabilitas kelas <strong>${escapeHtml(labelSentimen(pred))}</strong> saat semua kemunculan kata dihapus satu per satu:</p>` +
                 `<ul class="list-unstyled mb-1">${wordRows || '<li class="small text-muted">Tidak ada skor kata.</li>'}</ul>` +
-                `<small class="text-muted">Skor positif berarti kata mendukung kelas hasil; skor negatif berarti kata mengurangi probabilitasnya. Skor ini menunjukkan sensitivitas model, bukan sebab-akibat, dan tidak dijumlahkan.</small></div></div>`;
+                '<small class="text-muted">Skor positif berarti kata mendukung kelas hasil; skor negatif berarti kata mengurangi probabilitasnya. Skor ini menunjukkan sensitivitas model, bukan sebab-akibat, dan tidak dijumlahkan.</small></div></div>';
+
             const detailButton = resultDiv.querySelector("[data-detail-target]");
-            const detailPanel = document.getElementById(detailId);
-            detailButton.addEventListener("click", () => {
-                const expanded = detailButton.getAttribute("aria-expanded") === "true";
-                detailButton.setAttribute("aria-expanded", String(!expanded));
-                detailButton.textContent = expanded ? "Lihat detail per kata" : "Sembunyikan detail";
-                detailPanel.classList.toggle("d-none", expanded);
-            });
+            const detailPanel  = document.getElementById(detailId);
+            if (detailButton && detailPanel) {
+                detailButton.addEventListener("click", () => {
+                    const expanded = detailButton.getAttribute("aria-expanded") === "true";
+                    detailButton.setAttribute("aria-expanded", String(!expanded));
+                    detailButton.textContent = expanded ? "Lihat detail per kata" : "Sembunyikan detail";
+                    detailPanel.classList.toggle("d-none", expanded);
+                });
+            }
         } else {
+            resultDiv.setAttribute("role", "alert");
             resultDiv.className = "alert alert-danger mt-3 mb-0 shadow-sm";
             resultDiv.textContent = data.message || "Terjadi kesalahan pada server.";
         }
     } catch (err) {
+        resultDiv.setAttribute("role", "alert");
         resultDiv.className = "alert alert-danger mt-3 mb-0 shadow-sm";
         resultDiv.textContent = "Gagal terhubung ke server.";
         console.error(err);

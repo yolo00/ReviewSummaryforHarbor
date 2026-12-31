@@ -17,7 +17,7 @@
     <!-- MOBILE TOP BAR -->
     <div class="mobile-topbar">
         <button type="button" class="hamburger-btn" id="sidebarToggle" aria-label="Buka menu">
-            <i class="fa-solid fa-bars"></i>
+            <i class="fa-solid fa-bars" aria-hidden="true"></i>
         </button>
         <!-- Logo Image Implementation for Mobile Bar -->
         <a href="/dashboard" class="mobile-brand">
@@ -34,14 +34,14 @@
             <!-- Logo Image Implementation for Sidebar Desktop -->
             <img src="{{ url_for('static', filename='Logo.png') }}" alt="Ferry Pulse Logo" class="brand-logo sidebar-brand-logo">
             <button type="button" class="sidebar-close d-lg-none" id="sidebarClose" aria-label="Tutup menu">
-                <i class="fa-solid fa-xmark"></i>
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
             </button>
         </div>
 
         <!-- Filter Analisis -->
         <div class="p-4 border-bottom">
             <p class="text-muted fw-700 mb-3" style="font-size: 12px; letter-spacing: 1px;">
-                <i class="fa-solid fa-filter me-1"></i> FILTER ANALISIS
+                <i class="fa-solid fa-filter me-1" aria-hidden="true"></i> FILTER ANALISIS
             </p>
             <p class="chart-hint mb-3">Pilih pelabuhan atau rentang tanggal, lalu grafik menyesuaikan otomatis.</p>
 
@@ -49,16 +49,17 @@
             <div class="multi-select-container mb-3">
                 <div class="input-group">
                     <span class="input-group-text bg-white border-end-0">
-                        <i class="fa-solid fa-location-dot" style="color: var(--primary);"></i>
+                        <i class="fa-solid fa-location-dot" style="color: var(--primary);" aria-hidden="true"></i>
                     </span>
+                    <!-- Urutan alfabetis baku -->
                     <select id="filterPelabuhanSelect" class="form-select border-start-0 ps-0 fw-500">
                         <option value="" disabled selected>Tambah Pelabuhan...</option>
                         <option value="ALL">Pilih Semua Pelabuhan</option>
                         <option value="Batam Centre">Batam Centre</option>
                         <option value="Harbour Bay">Harbour Bay</option>
-                        <option value="Telaga Punggur">Telaga Punggur</option>
                         <option value="Nongsapura">Nongsapura</option>
                         <option value="Sekupang">Sekupang</option>
+                        <option value="Telaga Punggur">Telaga Punggur</option>
                     </select>
                 </div>
                 <div id="selectedPortsContainer" class="d-flex flex-wrap gap-2 mt-2"></div>
@@ -70,26 +71,35 @@
             </div>
 
             <label class="form-label fw-600 text-muted mb-1" style="font-size: 13px;">Rentang Tanggal</label>
+            <!-- Preset tanggal cepat -->
+            <div class="date-presets d-flex flex-wrap gap-1 mb-2" role="group" aria-label="Preset rentang tanggal">
+                <button type="button" class="btn btn-outline-primary btn-sm date-preset-btn" data-preset="30d" aria-pressed="false">30 Hari</button>
+                <button type="button" class="btn btn-outline-primary btn-sm date-preset-btn" data-preset="6m" aria-pressed="false">6 Bulan</button>
+                <button type="button" class="btn btn-outline-primary btn-sm date-preset-btn" data-preset="1y" aria-pressed="false">1 Tahun</button>
+                <button type="button" class="btn btn-outline-primary btn-sm date-preset-btn" data-preset="all" aria-pressed="false">Semua Data</button>
+            </div>
+
             <div class="row g-2 mb-2">
                 <div class="col-6">
                     <label for="filterTanggalFrom" class="text-muted mb-1" style="font-size: 12px;">Dari:</label>
                     <div class="input-group input-group-sm">
-                        <span class="input-group-text bg-white border-end-0"><i class="fa-regular fa-calendar text-dark"></i></span>
+                        <span class="input-group-text bg-white border-end-0"><i class="fa-regular fa-calendar text-dark" aria-hidden="true"></i></span>
                         <input type="date" id="filterTanggalFrom" class="form-control border-start-0 ps-0 fw-500" onchange="updateFilterState()">
                     </div>
                 </div>
                 <div class="col-6">
                     <label for="filterTanggalTo" class="text-muted mb-1" style="font-size: 12px;">Hingga:</label>
                     <div class="input-group input-group-sm">
-                        <span class="input-group-text bg-white border-end-0"><i class="fa-regular fa-calendar text-dark"></i></span>
+                        <span class="input-group-text bg-white border-end-0"><i class="fa-regular fa-calendar text-dark" aria-hidden="true"></i></span>
                         <input type="date" id="filterTanggalTo" class="form-control border-start-0 ps-0 fw-500" onchange="updateFilterState()">
                     </div>
                 </div>
             </div>
 
             <!-- Pesan Error -->
-            <div id="dateErrorMsg" class="text-danger mb-2" style="display: none; font-size: 12px; background: rgba(157,0,3,0.08); padding: 6px 10px; border-radius: 6px; border: 1px solid rgba(157,0,3,0.2);">
-                <i class="fa-solid fa-circle-exclamation me-1"></i> <span></span>
+            <div id="dateErrorMsg" class="text-danger mb-2" role="alert" aria-live="polite"
+                 style="display: none; font-size: 12px; background: rgba(157,0,3,0.08); padding: 6px 10px; border-radius: 6px; border: 1px solid rgba(157,0,3,0.2);">
+                <i class="fa-solid fa-circle-exclamation me-1" aria-hidden="true"></i> <span></span>
             </div>
 
             <div class="d-flex justify-content-between align-items-center mb-3">
@@ -97,9 +107,10 @@
                 <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" style="font-size: 12px;" onclick="resetTanggalFilter()">Reset Tanggal</button>
             </div>
 
-            <button type="button" class="btn btn-primary w-100 py-2 d-flex justify-content-center align-items-center gap-2"
-                    onclick="loadAllData()">
-                <i class="fa-solid fa-play"></i> Muat Ulang Data
+            <button type="button" id="btnMuatUlang"
+                    class="btn btn-primary w-100 py-2 d-flex justify-content-center align-items-center gap-2"
+                    aria-busy="false" onclick="loadAllData()">
+                <i class="fa-solid fa-play" aria-hidden="true"></i> Muat Ulang Data
             </button>
         </div>
 
@@ -107,33 +118,33 @@
         <div class="list-group list-group-flush" id="sidebar-menu">
             <a href="javascript:void(0)" onclick="switchPage('dashboard', this)"
                class="list-group-item list-group-item-action active d-flex align-items-center">
-                <i class="fa-solid fa-house me-3"></i> Dashboard
+                <i class="fa-solid fa-house me-3" aria-hidden="true"></i> Dashboard
             </a>
             <a href="javascript:void(0)" onclick="switchPage('popularitas', this)"
                class="list-group-item list-group-item-action d-flex align-items-center">
-                <i class="fa-solid fa-chart-bar me-3"></i> Popularitas & Rating
+                <i class="fa-solid fa-chart-bar me-3" aria-hidden="true"></i> Popularitas & Rating
             </a>
             <a href="javascript:void(0)" onclick="switchPage('tren', this)"
                class="list-group-item list-group-item-action d-flex align-items-center">
-                <i class="fa-solid fa-chart-line me-3"></i> Tren Ulasan
+                <i class="fa-solid fa-chart-line me-3" aria-hidden="true"></i> Tren Ulasan
             </a>
             <a href="javascript:void(0)" onclick="switchPage('aspek', this)"
                class="list-group-item list-group-item-action d-flex align-items-center">
-                <i class="fa-solid fa-comment-dots me-3"></i> Aspek Ulasan
+                <i class="fa-solid fa-comment-dots me-3" aria-hidden="true"></i> Aspek Ulasan
             </a>
             <a href="javascript:void(0)" onclick="switchPage('sentimen', this)"
                class="list-group-item list-group-item-action d-flex align-items-center">
-                <i class="fa-regular fa-face-smile me-3"></i> Sentimen & Evaluasi
+                <i class="fa-regular fa-face-smile me-3" aria-hidden="true"></i> Sentimen & Evaluasi
             </a>
             <a href="javascript:void(0)" onclick="switchPage('uji', this)"
                class="list-group-item list-group-item-action d-flex align-items-center">
-                <i class="fa-solid fa-flask me-3"></i> Uji Sentimen
+                <i class="fa-solid fa-flask me-3" aria-hidden="true"></i> Uji Sentimen
             </a>
         </div>
 
         <div class="p-4 mt-3">
             <p class="text-muted mb-1" style="font-size: 12px;">
-                <i class="fa-solid fa-circle-info me-1"></i> Sumber data: Google Maps (Anonim)
+                <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i> Sumber data: Google Maps (Anonim)
             </p>
             <p class="text-muted mb-0" style="font-size: 12px;">
                 Data tanpa identitas akun; jumlah & periode ulasan mengikuti filter aktif.
@@ -145,7 +156,10 @@
     <main id="page-content-wrapper">
         <div class="container-fluid px-3 px-md-5 py-4">
 
-<!-- ============ LABEL PERIODE DATA (semua halaman) ============ -->
+            <!-- Satu h1 semantik agar urutan heading selalu h1 -> h2 -> h3 -> h4 -->
+            <h1 class="visually-hidden">Dashboard Analisis Sentimen FerryPulse</h1>
+
+            <!-- ============ LABEL PERIODE DATA (semua halaman) ============ -->
             <div class="data-period" role="note">
                 <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
                 <div>
@@ -154,7 +168,7 @@
                 </div>
             </div>
 
-<!-- ============ DASHBOARD ============ -->
+            <!-- ============ DASHBOARD ============ -->
             <div id="page-dashboard" class="app-page">
                 <!-- Header Dashboard -->
                 <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-4">
@@ -184,7 +198,7 @@
                     <div class="col-6 col-lg">
                         <div class="card kpi-card h-100 rounded-4">
                             <div class="d-flex align-items-center gap-2 mb-2">
-                                <span class="kpi-icon-box kpi-icon-primary"><i class="fa-solid fa-comment"></i></span>
+                                <span class="kpi-icon-box kpi-icon-primary"><i class="fa-solid fa-comment" aria-hidden="true"></i></span>
                                 <span class="kpi-label">Total Ulasan</span>
                             </div>
                             <h3 class="fw-800 mb-1" style="color: var(--primary);" id="kpiTotal">0</h3>
@@ -194,7 +208,7 @@
                     <div class="col-6 col-lg">
                         <div class="card kpi-card h-100 rounded-4">
                             <div class="d-flex align-items-center gap-2 mb-2">
-                                <span class="kpi-icon-box kpi-icon-netral"><i class="fa-solid fa-star"></i></span>
+                                <span class="kpi-icon-box kpi-icon-netral"><i class="fa-solid fa-star" aria-hidden="true"></i></span>
                                 <span class="kpi-label">Rata-rata Rating</span>
                             </div>
                             <h3 class="fw-800 mb-1" style="color: var(--netral-text);">
@@ -207,7 +221,7 @@
                     <div class="col-6 col-lg">
                         <div class="card kpi-card h-100 rounded-4">
                             <div class="d-flex align-items-center gap-2 mb-2">
-                                <span class="kpi-icon-box kpi-icon-positif"><i class="fa-regular fa-face-smile"></i></span>
+                                <span class="kpi-icon-box kpi-icon-positif"><i class="fa-regular fa-face-smile" aria-hidden="true"></i></span>
                                 <span class="kpi-label">Ulasan Positif</span>
                             </div>
                             <h3 class="fw-800 mb-1" style="color: var(--positif-text);" id="kpiPositif">0</h3>
@@ -217,7 +231,7 @@
                     <div class="col-6 col-lg">
                         <div class="card kpi-card h-100 rounded-4">
                             <div class="d-flex align-items-center gap-2 mb-2">
-                                <span class="kpi-icon-box kpi-icon-netral"><i class="fa-regular fa-face-meh"></i></span>
+                                <span class="kpi-icon-box kpi-icon-netral"><i class="fa-regular fa-face-meh" aria-hidden="true"></i></span>
                                 <span class="kpi-label">Ulasan Netral</span>
                             </div>
                             <h3 class="fw-800 mb-1" style="color: var(--netral-text);" id="kpiNetral">0</h3>
@@ -227,7 +241,7 @@
                     <div class="col-6 col-lg">
                         <div class="card kpi-card h-100 rounded-4">
                             <div class="d-flex align-items-center gap-2 mb-2">
-                                <span class="kpi-icon-box kpi-icon-negatif"><i class="fa-regular fa-face-frown"></i></span>
+                                <span class="kpi-icon-box kpi-icon-negatif"><i class="fa-regular fa-face-frown" aria-hidden="true"></i></span>
                                 <span class="kpi-label">Ulasan Negatif</span>
                             </div>
                             <h3 class="fw-800 mb-1" style="color: var(--negatif);" id="kpiNegatif">0</h3>
@@ -241,9 +255,9 @@
                     <div class="col-12">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
                             <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h6 class="fw-800 mb-0">
-                                    <i class="fa-solid fa-chart-pie me-2" style="color: var(--primary);"></i>Distribusi Sentimen
-                                </h6>
+                                <h3 class="h6 fw-800 mb-0">
+                                    <i class="fa-solid fa-chart-pie me-2" style="color: var(--primary);" aria-hidden="true"></i>Distribusi Sentimen
+                                </h3>
                                 <span class="badge rounded-pill bg-light text-muted border fw-600">Proporsi Keseluruhan</span>
                             </div>
                             <p class="chart-hint">Semakin besar potongan warna, semakin banyak ulasan dengan sentimen tersebut.</p>
@@ -257,18 +271,18 @@
                 <!-- Ringkasan Fakta -->
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3 mt-5">
                     <div>
-                        <h5 class="fw-800 mb-0">Ringkasan Fakta & Analisis Data Terfilter</h5>
+                        <h3 class="h5 fw-800 mb-0">Ringkasan Fakta & Analisis Data Terfilter</h3>
                         <small class="text-muted">Pilih kategori sentimen untuk membandingkan aspek dan contoh ulasan.</small>
                     </div>
                     <div class="summary-sentiment-tabs" role="group" aria-label="Filter Sentimen Ringkasan" id="summarySentimentTabs">
                         <button type="button" class="summary-tab-btn" data-sentiment="POSITIF" onclick="setSummarySentiment('POSITIF', this)">
-                            <i class="fa-regular fa-face-smile"></i> Positif <span class="summary-tab-count" id="tabCountPos">0</span>
+                            <i class="fa-regular fa-face-smile" aria-hidden="true"></i> Positif <span class="summary-tab-count" id="tabCountPos">0</span>
                         </button>
                         <button type="button" class="summary-tab-btn" data-sentiment="NETRAL" onclick="setSummarySentiment('NETRAL', this)">
-                            <i class="fa-regular fa-face-meh"></i> Netral <span class="summary-tab-count" id="tabCountNet">0</span>
+                            <i class="fa-regular fa-face-meh" aria-hidden="true"></i> Netral <span class="summary-tab-count" id="tabCountNet">0</span>
                         </button>
                         <button type="button" class="summary-tab-btn active" data-sentiment="NEGATIF" onclick="setSummarySentiment('NEGATIF', this)">
-                            <i class="fa-regular fa-face-frown"></i> Negatif <span class="summary-tab-count" id="tabCountNeg">0</span>
+                            <i class="fa-regular fa-face-frown" aria-hidden="true"></i> Negatif <span class="summary-tab-count" id="tabCountNeg">0</span>
                         </button>
                     </div>
                 </div>
@@ -276,19 +290,19 @@
                 <div class="row g-4 mb-4">
                     <div class="col-lg-6">
                         <div class="card border-0 shadow-sm h-100 p-4 rounded-4">
-                            <h6 class="fw-800 mb-3" id="aspekCardTitle">
-                                <i class="fa-solid fa-thumbtack me-2" style="color: var(--negatif);"></i>
+                            <h4 class="h6 fw-800 mb-3" id="aspekCardTitle">
+                                <i class="fa-solid fa-thumbtack me-2" style="color: var(--negatif);" aria-hidden="true"></i>
                                 Temuan Aspek & Distribusi Keluhan
-                            </h6>
+                            </h4>
                             <div id="aspekContent"><p class="text-muted small">Memuat...</p></div>
                         </div>
                     </div>
                     <div class="col-lg-6">
                         <div class="card border-0 shadow-sm h-100 p-4 rounded-4">
-                            <h6 class="fw-800 mb-3" id="listUlasanTitle">
-                                <i class="fa-solid fa-comment-slash me-2" style="color: var(--negatif);"></i>
+                            <h4 class="h6 fw-800 mb-3" id="listUlasanTitle">
+                                <i class="fa-solid fa-comment-slash me-2" style="color: var(--negatif);" aria-hidden="true"></i>
                                 Contoh Ulasan Negatif Terbaru
-                            </h6>
+                            </h4>
                             <div id="listNegatif" class="overflow-auto pe-2" style="max-height: 340px;">
                                 <p class="text-muted small">Memuat...</p>
                             </div>
@@ -300,9 +314,9 @@
                 <div class="card border-0 shadow-sm rounded-4 mb-4">
                     <div class="card-header bg-white py-3 px-4 rounded-top-4 border-bottom-0 d-flex justify-content-between align-items-center"
                          data-bs-toggle="collapse" data-bs-target="#tableCollapse" aria-expanded="false" style="cursor: pointer;">
-                        <h6 class="mb-0 fw-700 text-muted d-flex align-items-center">
-                            <i class="fa-solid fa-chevron-right me-2 collapse-chevron"></i> Lihat data ulasan mentah (Tabel)
-                        </h6>
+                        <h3 class="h6 mb-0 fw-700 text-muted d-flex align-items-center">
+                            <i class="fa-solid fa-chevron-right me-2 collapse-chevron" aria-hidden="true"></i> Lihat data ulasan mentah (Tabel)
+                        </h3>
                         <span class="badge rounded-pill bg-light text-primary border fw-600">Klik untuk buka</span>
                     </div>
                     <div class="collapse" id="tableCollapse">
@@ -311,7 +325,7 @@
                                 <div class="col-md-5 col-lg-4">
                                     <div class="input-group input-group-sm">
                                         <span class="input-group-text bg-white border-end-0 text-muted">
-                                            <i class="fa-solid fa-magnifying-glass"></i>
+                                            <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                                         </span>
                                         <input type="text" id="tableSearchInput" class="form-control border-start-0 ps-0"
                                                placeholder="Cari kata dalam ulasan atau pelabuhan..."
@@ -343,14 +357,14 @@
                 <div class="row g-4">
                     <div class="col-12">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
-                            <h6 class="fw-800 mb-3">Distribusi Popularitas (Volume Ulasan)</h6>
+                            <h3 class="h6 fw-800 mb-3">Distribusi Popularitas (Volume Ulasan)</h3>
                             <p class="chart-hint">Semakin tinggi batang, semakin banyak ulasan yang diterima pelabuhan itu.</p>
                             <div class="chart-container"><canvas id="chartPopularitas"></canvas></div>
                         </div>
                     </div>
                     <div class="col-12">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
-                            <h6 class="fw-800 mb-3">Kualitas Rating vs Volume</h6>
+                            <h3 class="h6 fw-800 mb-3">Kualitas Rating vs Volume</h3>
                             <p class="chart-hint">Semakin ke atas ratingnya semakin baik, semakin ke kanan ulasannya semakin banyak.</p>
                             <div class="chart-container"><canvas id="chartRatingVsVolume" role="img" aria-label="Grafik rata-rata rating terhadap jumlah ulasan; angka lengkap ada pada tabel di bawahnya"></canvas></div>
                             <div class="table-responsive mt-3">
@@ -370,7 +384,7 @@
                     <h2 class="fw-800 mb-1">Tren Ulasan</h2>
                     <p class="text-muted mb-1">Perkembangan jumlah ulasan, sentimen, dan sentimen per aspek.</p>
                     <p class="text-muted small mb-0">
-                        <i class="fa-solid fa-circle-info me-1"></i>
+                        <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
                         Tanggal diperkirakan dari label Google Maps (mis. "2 tahun lalu"), sehingga ulasan lama menumpuk
                         pada bulan pengambilan data. Hanya bulan yang memiliki ulasan yang ditampilkan.
                     </p>
@@ -378,7 +392,7 @@
                 <div class="row g-4">
                     <div class="col-12">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
-                            <h6 class="fw-800 mb-3">Tren Volume Ulasan Per Bulan</h6>
+                            <h3 class="h6 fw-800 mb-3">Tren Volume Ulasan Per Bulan</h3>
                             <p class="chart-hint">Garis naik berarti ulasan pada bulan itu lebih banyak daripada bulan sebelumnya.</p>
                             <div class="chart-container"><canvas id="chartTrenVolume"></canvas></div>
                             <p class="text-muted small text-center py-5 mb-0 d-none"></p>
@@ -386,7 +400,7 @@
                     </div>
                     <div class="col-12">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
-                            <h6 class="fw-800 mb-3" id="judulTrenSentimen">Tren Sentimen Per Bulan</h6>
+                            <h3 class="h6 fw-800 mb-3" id="judulTrenSentimen">Tren Sentimen Per Bulan</h3>
                             <p class="chart-hint">Bandingkan garis hijau dan merah untuk melihat apakah pujian atau keluhan yang lebih banyak.</p>
                             <div class="chart-container"><canvas id="chartTrenSentimen"></canvas></div>
                             <p class="text-muted small text-center py-5 mb-0 d-none"></p>
@@ -396,14 +410,14 @@
                     <div class="col-12">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                                <h6 class="fw-800 mb-0">Tren Sentimen Per Aspek</h6>
+                                <h3 class="h6 fw-800 mb-0">Tren Sentimen Per Aspek</h3>
                                 <select id="selectAspekTren" class="form-select form-select-sm w-auto" aria-label="Pilih aspek"></select>
                             </div>
                             <p class="chart-hint">Pilih satu aspek di kanan atas untuk melihat perubahan sentimennya.</p>
                             <div class="chart-container"><canvas id="chartTrenAspek"></canvas></div>
                             <p class="text-muted small text-center py-5 mb-0 d-none"></p>
                             <p class="text-muted small mt-2 mb-0">
-                                <i class="fa-solid fa-circle-info me-1"></i>
+                                <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
                                 Yang dihitung adalah sentimen keseluruhan ulasan yang menyebut aspek (bukan ABSA).
                             </p>
                         </div>
@@ -420,18 +434,18 @@
                 <div class="row g-4">
                     <div class="col-12">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
-                            <h6 class="fw-800 mb-3">Analisis Aspek Keluhan & Pujian (Data Processed)</h6>
+                            <h3 class="h6 fw-800 mb-3">Analisis Aspek Keluhan & Pujian (Data Processed)</h3>
                             <p class="chart-hint">Batang tertinggi adalah aspek paling sering dibahas; bagian merah menunjukkan porsi keluhan.</p>
                             <div class="chart-container"><canvas id="chartAspekStacked"></canvas></div>
                             <p class="text-muted small mt-2 mb-0">
-                                <i class="fa-solid fa-circle-info me-1"></i>
+                                <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
                                 Satu ulasan bisa masuk ke lebih dari satu aspek.
                             </p>
                         </div>
                     </div>
                     <div class="col-12">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
-                            <h6 class="fw-800 mb-3">Word Cloud <span class="badge bg-secondary ms-2">Python</span></h6>
+                            <h3 class="h6 fw-800 mb-3">Word Cloud <span class="badge bg-secondary ms-2">Python</span></h3>
                             <p class="chart-hint">Centang sentimen untuk melihat kata yang paling sering muncul di ulasan jenis itu.</p>
                             <div class="d-flex flex-wrap align-items-center gap-3 mb-3 small">
                                 <span class="text-muted">Tampilkan hanya kata dominan:</span>
@@ -452,12 +466,12 @@
                                 <img id="imgWordcloud" class="img-fluid rounded" alt="Memuat WordCloud..."
                                      onerror="this.style.display='none'; document.getElementById('imgWordcloudFallback').style.display='block';">
                                 <div id="imgWordcloudFallback" class="text-muted small py-5" style="display:none;">
-                                    <i class="fa-regular fa-image fa-2x mb-2 d-block"></i>
+                                    <i class="fa-regular fa-image fa-2x mb-2 d-block" aria-hidden="true"></i>
                                     Tidak ada data untuk filter ini, atau Word Cloud belum tersedia.
                                 </div>
                             </div>
                             <p class="text-muted small mt-2 mb-0">
-                                <i class="fa-solid fa-circle-info me-1"></i>
+                                <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
                                 Ukuran kata = frekuensi. Warna = sentimen yang dominan pada kata itu; makin pekat, makin dominan.
                                 Abu-abu = muncul merata di semua sentimen atau terlalu jarang untuk dinilai.
                                 Isi mengikuti filter pelabuhan dan tanggal dashboard.
@@ -477,10 +491,10 @@
                     <!-- Skor Evaluasi Model (dari evaluation.json via /get-evaluation) -->
                     <div class="col-12">
                         <div class="card border-0 shadow-sm p-4 rounded-4" id="evalCard">
-                            <h6 class="fw-800 mb-1">
-                                <i class="fa-solid fa-bullseye me-2" style="color: var(--primary);"></i>Skor Evaluasi Model
+                            <h3 class="h6 fw-800 mb-1">
+                                <i class="fa-solid fa-bullseye me-2" style="color: var(--primary);" aria-hidden="true"></i>Skor Evaluasi Model
                                 <span class="badge bg-info text-dark ms-2">Evaluasi Global</span>
-                            </h6>
+                            </h3>
                             <p class="text-muted small mb-3" id="evalMeta">Memuat skor evaluasi...</p>
 
                             <div class="row g-3 mb-4">
@@ -536,7 +550,7 @@
                     <div class="col-12">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                                <h6 class="fw-800 mb-0">Heatmap Sentimen <span class="badge bg-secondary ms-2">Python</span></h6>
+                                <h3 class="h6 fw-800 mb-0">Heatmap Sentimen <span class="badge bg-secondary ms-2">Python</span></h3>
                                 <div class="btn-group btn-group-sm heatmap-toggle" role="group" aria-label="Pilih dasar heatmap">
                                     <input type="radio" class="btn-check" name="heatmapMode" id="heatmapModePelabuhan" value="pelabuhan" autocomplete="off" checked>
                                     <label class="btn btn-outline-primary" for="heatmapModePelabuhan">Per Pelabuhan</label>
@@ -549,7 +563,7 @@
                                 <img id="imgHeatmap" class="img-fluid rounded" alt="Memuat Heatmap..."
                                      onerror="this.style.display='none'; document.getElementById('imgHeatmapFallback').style.display='block';">
                                 <div id="imgHeatmapFallback" class="text-muted small py-5" style="display:none;">
-                                    <i class="fa-regular fa-image fa-2x mb-2 d-block"></i>
+                                    <i class="fa-regular fa-image fa-2x mb-2 d-block" aria-hidden="true"></i>
                                     Tidak ada data untuk filter ini, atau Heatmap belum tersedia.
                                 </div>
                             </div>
@@ -557,20 +571,20 @@
                     </div>
                     <div class="col-12">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
-                            <h6 class="fw-800 mb-3">
+                            <h3 class="h6 fw-800 mb-3">
                                 Confusion Matrix
                                 <span class="badge bg-secondary ms-2">Python</span>
                                 <span class="badge bg-info text-dark ms-2">Evaluasi Global</span>
-                            </h6>
+                            </h3>
                             <p class="text-muted small mb-3">
-                                <i class="fa-solid fa-circle-info me-1"></i>
+                                <i class="fa-solid fa-circle-info me-1" aria-hidden="true"></i>
                                 Confusion Matrix tidak mengikuti filter pelabuhan/tanggal.
                             </p>
                             <div class="text-center" style="min-height: 220px;">
                                 <img id="imgConfusion" class="img-fluid rounded" alt="Memuat Confusion Matrix..."
                                      onerror="this.style.display='none'; document.getElementById('imgConfusionFallback').style.display='block';">
                                 <div id="imgConfusionFallback" class="text-muted small py-5" style="display:none;">
-                                    <i class="fa-regular fa-image fa-2x mb-2 d-block"></i>
+                                    <i class="fa-regular fa-image fa-2x mb-2 d-block" aria-hidden="true"></i>
                                     Confusion Matrix belum tersedia.
                                 </div>
                             </div>
@@ -588,7 +602,7 @@
                 <div class="row g-4">
                     <div class="col-lg-8">
                         <div class="card border-0 shadow-sm p-4 rounded-4">
-                            <h6 class="fw-800 mb-3">Sistem Uji Sentimen</h6>
+                            <h3 class="h6 fw-800 mb-3">Sistem Uji Sentimen</h3>
                             <textarea id="inputReview" class="form-control mb-3" rows="4"
                                       aria-label="Masukkan teks ulasan untuk uji sentimen"
                                       placeholder="Tulis ulasan minimal 6 kata, atau klik salah satu contoh di bawah"></textarea>
@@ -606,12 +620,12 @@
                             </div>
                             <div id="statusModelUji" class="small text-muted mb-2" role="status"></div>
                             <button type="button" id="btnUji" class="btn btn-primary fw-600" onclick="predictSingleText()">
-                                <i class="fa-solid fa-flask me-2"></i> Uji
+                                <i class="fa-solid fa-flask me-2" aria-hidden="true"></i> Uji
                             </button>
                             <div id="singleResult" class="mt-4 d-none" aria-live="polite"></div>
 
                             <div class="arti-hasil mt-4">
-                                <h6 class="fw-800 mb-2">Arti hasil prediksi</h6>
+                                <h4 class="h6 fw-800 mb-2">Arti hasil prediksi</h4>
                                 <ul class="mb-2">
                                     <li><span class="legend-dot positif"></span><strong>Positif</strong>: ulasan berisi pujian atau kepuasan.</li>
                                     <li><span class="legend-dot netral"></span><strong>Netral</strong>: berisi informasi, atau campuran pujian dan keluhan.</li>
@@ -625,9 +639,9 @@
                     <!-- Panel Transparansi & AI Literacy pada Fitur Uji Langsung -->
                     <div class="col-lg-4">
                         <div class="card border-0 shadow-sm p-4 rounded-4 h-100" style="background-color: #E3F2FD;">
-                            <h6 class="fw-800 mb-2" style="color: #0D47A1;">
-                                <i class="fa-solid fa-shield-halved me-2"></i>Transparansi Uji Model
-                            </h6>
+                            <h3 class="h6 fw-800 mb-2" style="color: #0D47A1;">
+                                <i class="fa-solid fa-shield-halved me-2" aria-hidden="true"></i>Transparansi Uji Model
+                            </h3>
                             <p class="small text-dark mb-2">
                                 Teks yang Anda masukkan diproses secara langsung oleh model <strong>TF-IDF & Linear SVC</strong> tanpa menyimpan identitas pengguna.
                             </p>
@@ -646,12 +660,12 @@
                      style="background-color: rgba(227, 242, 253, 0.75); border-left: 4px solid #0D47A1 !important;">
                     <div class="d-flex align-items-start gap-3">
                         <div class="fs-5 mt-1" style="color: #0D47A1;">
-                            <i class="fa-solid fa-scale-balanced"></i>
+                            <i class="fa-solid fa-scale-balanced" aria-hidden="true"></i>
                         </div>
                         <div class="small text-dark">
-                            <h6 class="fw-800 mb-2" style="color: #0D47A1;">
+                            <h2 class="h6 fw-800 mb-2" style="color: #0D47A1;">
                                 Catatan Etika AI & Privasi Data (Responsible AI — FerryPulse)
-                            </h6>
+                            </h2>
                             <p class="mb-2 text-muted">
                                 Klasifikasi sentimen pada dashboard ini dihasilkan secara otomatis menggunakan model <em>Machine Learning</em>
                                 (<strong>TF-IDF & Linear SVC</strong>) berdasarkan ulasan publik Google Maps pada terminal feri di Batam untuk tujuan evaluasi kualitas layanan.

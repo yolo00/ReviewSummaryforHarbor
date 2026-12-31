@@ -108,6 +108,13 @@ h1, h2, h3, h4, h5, h6 {
 h2 { font-weight: 800; letter-spacing: -0.03em; }
 h5, h6 { font-weight: 700; letter-spacing: -0.015em; }
 
+.section-heading {
+    font-size: 1.5rem;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: var(--text-dark);
+}
+
 p { margin-top: 0; }
 
 /* Selection */
@@ -207,14 +214,15 @@ p { margin-top: 0; }
     transition: transform var(--dur) var(--ease),
                 box-shadow var(--dur) var(--ease),
                 background-color var(--dur) var(--ease),
-                color var(--dur) var(--ease);
+                color var(--dur) var(--ease),
+                opacity var(--dur) var(--ease);
     box-shadow: 0 1px 2px rgba(13, 71, 161, 0.15),
                 0 4px 12px rgba(13, 71, 161, 0.12);
     position: relative;
     overflow: hidden;
 }
-.btn-primary:hover,
-.btn-primary-custom:hover {
+.btn-primary:hover:not(:disabled):not(.disabled):not(.is-loading):not([aria-busy="true"]),
+.btn-primary-custom:hover:not(:disabled):not(.disabled):not(.is-loading):not([aria-busy="true"]) {
     background: var(--hover-bg-solid) !important;
     color: var(--hover-text) !important;
     transform: translateY(-1px);
@@ -226,38 +234,52 @@ p { margin-top: 0; }
     box-shadow: 0 0 0 4px rgba(144, 202, 249, 0.45);
     color: #fff !important;
 }
-.btn-primary:focus:hover,
-.btn-primary-custom:focus:hover {
+.btn-primary:focus:hover:not(:disabled):not(.disabled):not(.is-loading):not([aria-busy="true"]),
+.btn-primary-custom:focus:hover:not(:disabled):not(.disabled):not(.is-loading):not([aria-busy="true"]) {
     color: var(--hover-text) !important;
 }
-.btn-primary:active,
-.btn-primary:hover:active,
-.btn-primary:focus:active,
-.btn-primary:focus:hover:active,
-.btn-primary-custom:active,
-.btn-primary-custom:hover:active,
-.btn-primary-custom:focus:active,
-.btn-primary-custom:focus:hover:active {
+.btn-primary:active:not(:disabled):not(.disabled):not(.is-loading):not([aria-busy="true"]),
+.btn-primary:hover:active:not(:disabled):not(.disabled):not(.is-loading):not([aria-busy="true"]),
+.btn-primary:focus:active:not(:disabled):not(.disabled):not(.is-loading):not([aria-busy="true"]),
+.btn-primary:focus:hover:active:not(:disabled):not(.disabled):not(.is-loading):not([aria-busy="true"]),
+.btn-primary-custom:active:not(:disabled):not(.disabled):not(.is-loading):not([aria-busy="true"]),
+.btn-primary-custom:hover:active:not(:disabled):not(.disabled):not(.is-loading):not([aria-busy="true"]),
+.btn-primary-custom:focus:active:not(:disabled):not(.disabled):not(.is-loading):not([aria-busy="true"]),
+.btn-primary-custom:focus:hover:active:not(:disabled):not(.disabled):not(.is-loading):not([aria-busy="true"]) {
     background: var(--primary-pressed) !important;
     color: #fff !important;
     transform: translateY(0);
     box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.15);
 }
-.btn-primary:disabled,
-.btn-primary.disabled,
+
+/* State DISABLED terpisah dari LOADING agar cursor: not-allowed tetap terlihat */
+.btn-primary:disabled:not(.is-loading):not([aria-busy="true"]),
+.btn-primary.disabled:not(.is-loading):not([aria-busy="true"]),
+.btn-primary-custom:disabled:not(.is-loading):not([aria-busy="true"]),
+.btn-primary-custom.disabled:not(.is-loading):not([aria-busy="true"]) {
+    background: var(--primary) !important;
+    color: #fff !important;
+    opacity: 0.55;
+    transform: none;
+    box-shadow: none;
+    cursor: not-allowed;
+}
+
+/* State LOADING / aria-busy="true" */
 .btn-primary.is-loading,
 .btn-primary[aria-busy="true"],
-.btn-primary-custom:disabled,
-.btn-primary-custom.disabled,
+.btn-primary.is-loading:disabled,
+.btn-primary[aria-busy="true"]:disabled,
 .btn-primary-custom.is-loading,
-.btn-primary-custom[aria-busy="true"] {
+.btn-primary-custom[aria-busy="true"],
+.btn-primary-custom.is-loading:disabled,
+.btn-primary-custom[aria-busy="true"]:disabled {
     background: var(--primary-loading) !important;
     color: #fff !important;
     opacity: 1 !important;
     transform: none;
     box-shadow: none;
     cursor: progress;
-    pointer-events: none;
 }
 
 /* Ghost / link buttons */
@@ -394,6 +416,34 @@ p { margin-top: 0; }
     color: var(--hover-text) !important;
     padding: 2px 8px !important;
     margin: -2px -8px;
+}
+
+/* Preset rentang tanggal (Landing Page & Sidebar Dashboard) */
+.date-preset-btn {
+    border-radius: var(--r-full);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 4px 12px;
+    border: 1px solid var(--border-color);
+    color: var(--text-body);
+    background-color: var(--bg-card);
+    transition: background-color var(--dur) var(--ease),
+                border-color var(--dur) var(--ease),
+                color var(--dur) var(--ease);
+}
+.date-preset-btn:hover {
+    background-color: var(--accent-soft);
+    border-color: var(--primary);
+    color: var(--primary);
+}
+.date-preset-btn.active {
+    background-color: var(--primary);
+    border-color: var(--primary);
+    color: #FFFFFF;
+}
+#sidebar-wrapper .date-preset-btn {
+    font-size: 11.5px;
+    padding: 3px 9px;
 }
 
 /* Feature cards */
@@ -919,6 +969,15 @@ p { margin-top: 0; }
 }
 #dateErrorMsg { transition: all var(--dur-slow) var(--ease); }
 
+.filter-inline-error {
+    color: var(--negatif);
+    font-size: 12px;
+    background: rgba(157, 0, 3, 0.08);
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(157, 0, 3, 0.2);
+}
+
 /* =========================================================
    FORM CONTROLS
    ========================================================= */
@@ -1086,7 +1145,9 @@ p { margin-top: 0; }
     letter-spacing: -0.03em;
 }
 .app-page h5,
-.app-page h6 {
+.app-page .h5,
+.app-page h6,
+.app-page .h6 {
     color: var(--text-dark);
     font-weight: 700;
     letter-spacing: -0.015em;
@@ -1188,7 +1249,8 @@ p { margin-top: 0; }
     color: var(--text-muted);
     margin: 0 0 12px;
 }
-h6 + .chart-hint { margin-top: -8px; }
+h6 + .chart-hint,
+.h6 + .chart-hint { margin-top: -8px; }
 
 .data-period {
     display: flex;

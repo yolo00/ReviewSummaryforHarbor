@@ -36,7 +36,7 @@
             <div class="row">
                 <div class="col-lg-8">
                     <div class="hero-badge">
-                        <i class="fa-solid fa-ship"></i> Platform Analitik Sentimen Maritim Batam
+                        <i class="fa-solid fa-ship" aria-hidden="true"></i> Platform Analitik Sentimen Maritim Batam
                     </div>
                     <h1 class="hero-headline text-white fw-800">ANALISIS SENTIMEN PELABUHAN FERRY BATAM</h1>
                     <p class="hero-text mb-0">
@@ -55,22 +55,22 @@
         <div class="filter-card">
             <div class="row g-4 align-items-start">
 
-                <!-- Pilih Pelabuhan (multi-select, sama seperti filter di dashboard) -->
+                <!-- Pilih Pelabuhan (urutan alfabetis baku) -->
                 <div class="col-lg-5 col-md-12">
                     <label class="filter-label" for="filterPelabuhanSelect">Pilih Pelabuhan</label>
                     <div class="multi-select-container">
                         <div class="input-group">
                             <span class="input-group-text bg-white border-end-0">
-                                <i class="fa-solid fa-location-dot text-dark"></i>
+                                <i class="fa-solid fa-location-dot text-dark" aria-hidden="true"></i>
                             </span>
                             <select id="filterPelabuhanSelect" class="form-select border-start-0 ps-0 fw-500">
                                 <option value="" disabled selected>Tambah Pelabuhan...</option>
                                 <option value="ALL">Pilih Semua Pelabuhan</option>
                                 <option value="Batam Centre">Batam Centre</option>
                                 <option value="Harbour Bay">Harbour Bay</option>
-                                <option value="Telaga Punggur">Telaga Punggur</option>
                                 <option value="Nongsapura">Nongsapura</option>
                                 <option value="Sekupang">Sekupang</option>
+                                <option value="Telaga Punggur">Telaga Punggur</option>
                             </select>
                         </div>
                         <!-- Chip pelabuhan terpilih dirender oleh renderPortChips() di script.js -->
@@ -82,15 +82,24 @@
                     </div>
                 </div>
 
-                <!-- Rentang Tanggal + Tombol Mulai Analisis -->
+                <!-- Rentang Tanggal + Preset + Tombol Mulai Analisis -->
                 <div class="col-lg-7 col-md-12">
                     <label class="filter-label">Rentang Tanggal</label>
+
+                    <!-- Preset tanggal cepat -->
+                    <div class="date-presets d-flex flex-wrap gap-2 mb-2" role="group" aria-label="Preset rentang tanggal">
+                        <button type="button" class="btn btn-outline-primary btn-sm date-preset-btn" data-preset="30d" aria-pressed="false">30 Hari</button>
+                        <button type="button" class="btn btn-outline-primary btn-sm date-preset-btn" data-preset="6m" aria-pressed="false">6 Bulan</button>
+                        <button type="button" class="btn btn-outline-primary btn-sm date-preset-btn" data-preset="1y" aria-pressed="false">1 Tahun</button>
+                        <button type="button" class="btn btn-outline-primary btn-sm date-preset-btn active" data-preset="all" aria-pressed="true">Semua Data</button>
+                    </div>
+
                     <div class="row g-2">
                         <!-- Tanggal mulai -->
                         <div class="col-12 col-sm-6">
                             <div class="input-group">
                                 <span class="input-group-text bg-white border-end-0">
-                                    <i class="fa-regular fa-calendar text-dark"></i>
+                                    <i class="fa-regular fa-calendar text-dark" aria-hidden="true"></i>
                                 </span>
                                 <input type="date" id="indexTanggalFrom" class="form-control border-start-0 ps-0 fw-500"
                                        style="font-size: 13px;" aria-label="Tanggal mulai">
@@ -101,19 +110,37 @@
                         <div class="col-12 col-sm-6">
                             <div class="input-group">
                                 <span class="input-group-text bg-white border-end-0">
-                                    <i class="fa-regular fa-calendar text-dark"></i>
+                                    <i class="fa-regular fa-calendar text-dark" aria-hidden="true"></i>
                                 </span>
                                 <input type="date" id="indexTanggalTo" class="form-control border-start-0 ps-0 fw-500"
                                        style="font-size: 13px;" aria-label="Tanggal akhir">
                             </div>
                         </div>
 
-                        <!-- Tombol Mulai Analisis: tepat di bawah tanggal mulai -->
-                        <div class="col-12 col-sm-6 mt-3">
-                            <a href="/dashboard" id="btnMulai"
-                               class="btn btn-primary-custom text-white w-100 d-flex justify-content-center align-items-center gap-2 text-nowrap">
-                                <i class="fa-solid fa-magnifying-glass"></i> Mulai Analisis <i class="fa-solid fa-arrow-right"></i>
-                            </a>
+                        <!-- Pesan validasi inline (menggantikan alert()) -->
+                        <div class="col-12">
+                            <div id="indexFilterError" class="filter-inline-error d-none mt-1" role="alert" aria-live="polite">
+                                <i class="fa-solid fa-circle-exclamation me-1" aria-hidden="true"></i>
+                                <span></span>
+                            </div>
+                        </div>
+
+                        <!-- Tombol Mulai Analisis (button dengan state disabled & loading terpisah) -->
+                        <div class="col-12 col-sm-6 mt-2">
+                            <button type="button" id="btnMulai"
+                                data-href="/dashboard"
+                                class="btn btn-primary-custom text-white w-100 d-flex justify-content-center align-items-center gap-2 text-nowrap"
+                                aria-busy="false">
+                                <span class="btn-label d-inline-flex align-items-center gap-2">
+                                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                                    <span>Mulai Analisis</span>
+                                    <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                                </span>
+                                <span class="btn-loading d-none align-items-center gap-2">
+                                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                                    <span>Memproses...</span>
+                                </span>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -122,69 +149,71 @@
         </div>
     </div>
 
-    <!-- Fitur Section -->
-    <div class="container mt-5 pt-4">
+    <!-- Fitur Section: h1 -> h2 (visually-hidden) -> h3 -->
+    <section class="container mt-5 pt-4" aria-labelledby="headingFiturUtama">
+        <h2 id="headingFiturUtama" class="visually-hidden">Fitur Utama</h2>
         <div class="row text-center g-4">
             <div class="col-lg-3 col-md-6 feature-col">
-                <div class="feature-icon"><i class="fa-solid fa-comment-dots"></i></div>
-                <h5 class="feature-title">Analisis Sentimen</h5>
+                <div class="feature-icon"><i class="fa-solid fa-comment-dots" aria-hidden="true"></i></div>
+                <h3 class="feature-title">Analisis Sentimen</h3>
                 <p class="feature-desc px-3">Mengklasifikasikan ulasan menjadi positif, netral, dan negatif dengan model SVM.</p>
             </div>
             <div class="col-lg-3 col-md-6 feature-col">
-                <div class="feature-icon"><i class="fa-solid fa-chart-simple"></i></div>
-                <h5 class="feature-title">Visualisasi Data</h5>
+                <div class="feature-icon"><i class="fa-solid fa-chart-simple" aria-hidden="true"></i></div>
+                <h3 class="feature-title">Visualisasi Data</h3>
                 <p class="feature-desc px-3">Menampilkan tren sentimen, popularitas pelabuhan, wordcloud, dan heatmap aspek.</p>
             </div>
             <div class="col-lg-3 col-md-6 feature-col">
-                <div class="feature-icon"><i class="fa-solid fa-chart-line"></i></div>
-                <h5 class="feature-title">Update Real Time</h5>
+                <div class="feature-icon"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></div>
+                <h3 class="feature-title">Update Real Time</h3>
                 <p class="feature-desc px-3">Data ulasan dan hasil prediksi dapat diperbarui melalui pipeline otomatis.</p>
             </div>
             <div class="col-lg-3 col-md-6 feature-col">
-                <div class="feature-icon"><i class="fa-solid fa-location-dot"></i></div>
-                <h5 class="feature-title">5 Pelabuhan Ferry</h5>
-                <p class="feature-desc px-3">Mencakup Batam Centre, Harbour Bay, Sekupang, Telaga Punggur, dan Nongsapura.</p>
+                <div class="feature-icon"><i class="fa-solid fa-location-dot" aria-hidden="true"></i></div>
+                <h3 class="feature-title">5 Pelabuhan Ferry</h3>
+                <p class="feature-desc px-3">Mencakup Batam Centre, Harbour Bay, Nongsapura, Sekupang, dan Telaga Punggur.</p>
             </div>
         </div>
-    </div>
+    </section>
 
-    <!-- Pelabuhan Tersedia Section -->
-    <div class="container mt-5 mb-5 pb-5">
-        <h4 class="fw-800 mb-4 text-dark">Pelabuhan Yang Tersedia</h4>
+    <!-- Pelabuhan Tersedia Section: h2 (.section-heading), urutan alfabetis & penamaan Indonesia seragam -->
+    <section class="container mt-5 mb-5 pb-5" aria-labelledby="headingPelabuhan">
+        <h2 id="headingPelabuhan" class="section-heading fw-800 mb-4 text-dark">Pelabuhan Yang Tersedia</h2>
         <div class="row row-cols-1 row-cols-md-2 row-cols-lg-5 g-4">
             <div class="col">
                 <div class="card port-card h-100">
-                    <img src="https://www.melayupedia.com/foto_berita/2024/04/2024-04-26-jumlah-penumpang-pelabuhan-batam-periode-triwulan-i-2024-naik-7-persen.jpg" class="port-img" alt="Batam Centre">
-                    <div class="port-name">Batam Centre International Ferry</div>
+                    <img src="https://www.melayupedia.com/foto_berita/2024/04/2024-04-26-jumlah-penumpang-pelabuhan-batam-periode-triwulan-i-2024-naik-7-persen.jpg" class="port-img" alt="Terminal Ferry Batam Centre">
+                    <div class="port-name">Terminal Ferry Batam Centre</div>
                 </div>
             </div>
             <div class="col">
                 <div class="card port-card h-100">
-                    <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRz8zfGJegYAl5REqx9o1FGO9KuY-E0HpUDTkDdDLUe9NiI1X2rtcGxtj2t&s=10" class="port-img" alt="Sekupang">
-                    <div class="port-name">Sekupang Ferry Terminal</div>
+                    <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSEBSsgvwOFdXzzJyn9jq-KlD3wXlTOB_K1vRpVqH7k3qRwJQ2GZkCyiw&s=10" class="port-img" alt="Terminal Ferry Harbour Bay">
+                    <div class="port-name">Terminal Ferry Harbour Bay</div>
                 </div>
             </div>
             <div class="col">
                 <div class="card port-card h-100">
-                    <img src="https://keprisatu.com/wp-content/uploads/2024/01/WhatsApp-Image-2024-01-04-at-08.10.46-e1704423979212.jpeg" class="port-img" alt="Telaga Punggur">
+                    <img src="https://bentan.co.id/wp-content/uploads/2022/10/Terminal-dan-Dermaga-Pelabuhan-Internasional-Nongsa-Pura-1024x686-1.jpg" class="port-img" alt="Terminal Ferry Nongsapura">
+                    <div class="port-name">Terminal Ferry Nongsapura</div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card port-card h-100">
+                    <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRz8zfGJegYAl5REqx9o1FGO9KuY-E0HpUDTkDdDLUe9NiI1X2rtcGxtj2t&s=10" class="port-img" alt="Terminal Ferry Sekupang">
+                    <div class="port-name">Terminal Ferry Sekupang</div>
+                </div>
+            </div>
+            <div class="col">
+                <div class="card port-card h-100">
+                    <img src="https://keprisatu.com/wp-content/uploads/2024/01/WhatsApp-Image-2024-01-04-at-08.10.46-e1704423979212.jpeg" class="port-img" alt="Terminal Ferry Telaga Punggur">
                     <div class="port-name">Terminal Ferry Telaga Punggur</div>
                 </div>
             </div>
-            <div class="col">
-                <div class="card port-card h-100">
-                    <img src="https://bentan.co.id/wp-content/uploads/2022/10/Terminal-dan-Dermaga-Pelabuhan-Internasional-Nongsa-Pura-1024x686-1.jpg" class="port-img" alt="Nongsapura">
-                    <div class="port-name">Nongsapura Ferry Terminal</div>
-                </div>
-            </div>
-            <div class="col">
-                <div class="card port-card h-100">
-                    <img src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSEBSsgvwOFdXzzJyn9jq-KlD3wXlTOB_K1vRpVqH7k3qRwJQ2GZkCyiw&s=10" class="port-img" alt="Harbour Bay">
-                    <div class="port-name">Harbour Bay Ferry Terminal</div>
-                </div>
-            </div>
         </div>
-    </div>
-        <!-- Di paling bawah, tepat sebelum tag <script> -->
+    </section>
+
+    <!-- Footer -->
     <footer class="landing-footer mt-auto">
         <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2">
             <span class="fw-600" style="color: var(--primary);">FerryPulse — Analisis Sentimen Pelabuhan Ferry Batam</span>
